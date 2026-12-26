@@ -1,0 +1,574 @@
+import fs from "node:fs";
+import fsp from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const panelDir = path.join(__dirname, "panel");
+
+const MIME_TYPES = {
+	".html": "text/html; charset=utf-8",
+	".htm": "text/html; charset=utf-8",
+	".js": "text/javascript; charset=utf-8",
+	".mjs": "text/javascript; charset=utf-8",
+	".cjs": "text/javascript; charset=utf-8",
+	".ts": "text/javascript; charset=utf-8",
+	".css": "text/css; charset=utf-8",
+	".json": "application/json; charset=utf-8",
+	".map": "application/json; charset=utf-8",
+	".txt": "text/plain; charset=utf-8",
+	".md": "text/markdown; charset=utf-8",
+	".svg": "image/svg+xml",
+	".png": "image/png",
+	".jpg": "image/jpeg",
+	".jpeg": "image/jpeg",
+	".gif": "image/gif",
+	".webp": "image/webp",
+	".ico": "image/x-icon",
+	".bmp": "image/bmp",
+	".mp3": "audio/mpeg",
+	".ogg": "audio/ogg",
+	".wav": "audio/wav",
+	".m4a": "audio/mp4",
+	".mp4": "video/mp4",
+	".webm": "video/webm",
+	".woff": "font/woff",
+	".woff2": "font/woff2",
+	".ttf": "font/ttf",
+	".otf": "font/otf",
+	".eot": "application/vnd.ms-fontobject",
+	".wasm": "application/wasm",
+};
+
+const MUTATING_FS_ROUTES = new Set(["/writeFile", "/removeFile", "/createDir", "/removeDir"]);
+const OPTIONAL_ASSET_DIRS = new Set(["extension", "image", "audio"]);
+const CLIENT_BRIDGE_TAG = '<script type="module" src="/_server/client-bridge.js"></script>';
+
+const CLIENT_BRIDGE_SOURCE = `try {
+	const mod = await import("noname");
+	const lib = mod?.lib;
+	if (lib && !lib.hallURL) {
+		const proto = location.protocol === "https:" ? "wss:" : "ws:";
+		lib.hallURL = proto + "//" + location.host + "/ws";
+	}
+} catch (err) {
+	console.warn("[noname-server] 默认联机地址初始化跳过:", err);
+}
+`;
+
+function sendJson(res, statusCode, payload, method = "GET") {
+	const body = JSON.stringify(payload);
+	res.writeHead(statusCode, {
+		"Content-Type": "application/json; charset=utf-8",
+		"Cache-Control": "no-store",
+		"X-Content-Type-Options": "nosniff",
+		"Content-Length": Buffer.byteLength(body),
+	});
+	res.end(method === "HEAD" ? undefined : body);
+}
+
+function sendText(res, statusCode, contentType, body, method = "GET", extraHeaders = {}) {
+	const buf = Buffer.isBuffer(body) ? body : Buffer.from(body, "utf-8");
+	res.writeHead(statusCode, {
+		"Content-Type": contentType,
+		"X-Content-Type-Options": "nosniff",
+		"Content-Length": buf.length,
+		...extraHeaders,
+	});
+	res.end(method === "HEAD" ? undefined : buf);
+}
+
+function fsSuccess(res, data, method = "GET") {
+	sendJson(res, 200, { success: true, code: 200, data }, method);
+}
+
+function fsFailure(res, statusCode, errorMsg, method = "GET") {
+	sendJson(res, statusCode, { success: false, code: statusCode, errorMsg }, method);
+}
+
+function parseSafeSegments(rawPath, { allowPnpm = true } = {}) {
+	if (typeof rawPath !== "string" || rawPath.includes("\0") || rawPath.includes("\\")) {
+		return null;
+	}
+	const trimmed = rawPath.replace(/^\/+/, "");
+	if (!trimmed) return [];
+	const parts = trimmed.split("/");
+	const clean = [];
+	for (let i = 0; i < parts.length; i++) {
+		const seg = parts[i];
+		if (!seg || seg === ".") continue;
+		if (seg === "..") return null;
+		if (seg.startsWith(".")) {
+			const isAllowedPnpm = allowPnpm && seg === ".pnpm" && clean[clean.length - 1] === "node_modules";
+			if (!isAllowedPnpm) return null;
+		}
+		clean.push(seg);
+	}
+	return clean;
+}
+
+function resolveInside(rootDir, segments) {
+	const resolvedRoot = path.resolve(rootDir);
+	const target = path.resolve(resolvedRoot, ...segments);
+	const prefix = resolvedRoot.endsWith(path.sep) ? resolvedRoot : resolvedRoot + path.sep;
+	if (target !== resolvedRoot && !target.startsWith(prefix)) {
+		return null;
+	}
+	return target;
+}
+
+function isOptionalAssetPath(segments) {
+	return segments.length > 0 && OPTIONAL_ASSET_DIRS.has(segments[0]);
+}
+
+function getCacheHeader(ext, relPath) {
+	if (ext === ".html" || relPath === "service-worker.js") return "no-cache";
+	if ([".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".mp3", ".ogg", ".wav", ".m4a", ".mp4", ".webm"].includes(ext)) {
+		return "public, max-age=86400";
+	}
+	if ([".js", ".mjs", ".css", ".woff", ".woff2", ".ttf", ".otf"].includes(ext)) {
+		return "public, max-age=3600";
+	}
+	return "public, max-age=300";
+}
+
+function injectClientBridge(html) {
+	if (html.includes("/_server/client-bridge.js")) return html;
+	if (/<\/head>/i.test(html)) {
+		return html.replace(/<\/head>/i, `  ${CLIENT_BRIDGE_TAG}\n</head>`);
+	}
+	return `${CLIENT_BRIDGE_TAG}\n${html}`;
+}
+
+function renderMissingClientPage(version) {
+	return `<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>无名杀网页端尚未安装 | 无名杀联机服务器</title>
+  <link rel="stylesheet" href="/_panel/styles.css" />
+</head>
+<body>
+  <main class="missing-shell">
+    <h1>网页端资源尚未就绪</h1>
+    <p>联机服务已正常运行，但尚未检测到无名杀客户端文件（目标版本：<code>${version}</code>）。</p>
+    <p>请在服务器目录执行 <code>npm run setup:client</code>（或全量离线包 <code>npm run setup:client:full</code>）后刷新本页。</p>
+    <p><a class="btn btn-primary" href="/panel">前往联机状态与连接指引</a></p>
+  </main>
+</body>
+</html>`;
+}
+
+async function resolveVueBundle(clientDir) {
+	const pnpmDir = path.join(clientDir, "node_modules", ".pnpm");
+	try {
+		const entries = await fsp.readdir(pnpmDir);
+		const vueEntry = entries.find(name => name.startsWith("vue@"));
+		if (vueEntry) {
+			const candidate = path.join(pnpmDir, vueEntry, "node_modules", "vue", "dist", "vue.esm-browser.js");
+			const stat = await fsp.stat(candidate);
+			if (stat.isFile()) return candidate;
+		}
+	} catch {
+		// fall back to game/vue.esm-browser.js
+	}
+
+	const fallback = path.join(clientDir, "game", "vue.esm-browser.js");
+	try {
+		const stat = await fsp.stat(fallback);
+		if (stat.isFile()) return fallback;
+	} catch {
+		// not found
+	}
+	return null;
+}
+
+async function serveFile(res, filePath, method, { contentType, cacheControl = "no-cache", extraHeaders = {} } = {}) {
+	let stat;
+	try {
+		stat = await fsp.stat(filePath);
+		if (!stat.isFile()) return false;
+	} catch {
+		return false;
+	}
+
+	const ext = path.extname(filePath).toLowerCase();
+	const headers = {
+		"Content-Type": contentType || MIME_TYPES[ext] || "application/octet-stream",
+		"Content-Length": stat.size,
+		"Cache-Control": cacheControl,
+		"X-Content-Type-Options": "nosniff",
+		...extraHeaders,
+	};
+	res.writeHead(200, headers);
+	if (method === "HEAD") {
+		res.end();
+		return true;
+	}
+
+	await new Promise(resolve => {
+		const stream = fs.createReadStream(filePath);
+		stream.on("error", () => {
+			if (!res.headersSent) {
+				res.writeHead(500);
+			}
+			res.end();
+			resolve();
+		});
+		stream.on("end", resolve);
+		stream.pipe(res);
+	});
+	return true;
+}
+
+export function createHttpHandler({ config, lobby, startedAt = new Date().toISOString() }) {
+	const startedAtMs = Date.parse(startedAt) || Date.now();
+	let cachedVuePath;
+	let vueCheckedForDir = "";
+
+	function getBundleStatus() {
+		const indexPath = path.join(config.clientDir, "index.html");
+		const clientReady = fs.existsSync(indexPath);
+		let version = config.nonameVersion;
+		let assetMode = "missing";
+
+		if (clientReady) {
+			try {
+				const metaRaw = fs.readFileSync(path.join(config.clientDir, ".noname-bundle.json"), "utf-8");
+				const meta = JSON.parse(metaRaw);
+				if (typeof meta.version === "string" && meta.version) version = meta.version;
+				if (meta.mode === "full") assetMode = "full";
+				else assetMode = config.assetCdnBase ? "hybrid-cdn" : "core-only";
+			} catch {
+				assetMode = config.assetCdnBase ? "hybrid-cdn" : "core-only";
+			}
+		}
+
+		return { clientReady, version, assetMode };
+	}
+
+	async function getVuePath() {
+		if (vueCheckedForDir === config.clientDir && cachedVuePath !== undefined) {
+			return cachedVuePath;
+		}
+		cachedVuePath = await resolveVueBundle(config.clientDir);
+		vueCheckedForDir = config.clientDir;
+		return cachedVuePath;
+	}
+
+	function redirectToCdn(res, segments, method) {
+		if (!config.assetCdnBase || segments.length === 0 || !isOptionalAssetPath(segments)) {
+			return false;
+		}
+		const encoded = segments.map(s => encodeURIComponent(s)).join("/");
+		const location = `${config.assetCdnBase}/${encoded}`;
+		res.writeHead(302, {
+			Location: location,
+			"Cache-Control": "public, max-age=86400",
+			"X-Content-Type-Options": "nosniff",
+		});
+		res.end(method === "HEAD" ? undefined : "");
+		return true;
+	}
+
+	async function handleFsRead(reqUrl, pathname, res, method) {
+		if (pathname === "/checkFile" || pathname === "/checkDir") {
+			const rawName = pathname === "/checkFile" ? reqUrl.searchParams.get("fileName") : reqUrl.searchParams.get("dir");
+			const segments = parseSafeSegments(rawName ?? "");
+			if (segments === null) return fsFailure(res, 400, "EINVAL: 非法路径", method);
+			const full = resolveInside(config.clientDir, segments);
+			if (!full) return fsFailure(res, 400, "EINVAL: 路径越界", method);
+
+			try {
+				const stat = await fsp.stat(full);
+				return fsSuccess(res, stat.isFile() ? "file" : "directory", method);
+			} catch {
+				if (segments.length === 1 && segments[0] === "extension") {
+					return fsSuccess(res, "directory", method);
+				}
+				return fsSuccess(res, {}, method);
+			}
+		}
+
+		if (pathname === "/getFileList") {
+			const rawDir = reqUrl.searchParams.get("dir") ?? "";
+			const segments = parseSafeSegments(rawDir);
+			if (segments === null) return fsFailure(res, 400, "EINVAL: 非法路径", method);
+			const full = resolveInside(config.clientDir, segments);
+			if (!full) return fsFailure(res, 400, "EINVAL: 路径越界", method);
+
+			try {
+				const stat = await fsp.stat(full);
+				if (!stat.isDirectory()) return fsFailure(res, 400, "ENOTDIR: 路径不是文件夹", method);
+				const entries = await fsp.readdir(full, { withFileTypes: true });
+				const folders = [];
+				const files = [];
+				for (const entry of entries) {
+					if (entry.name.startsWith(".") || entry.name.startsWith("_")) continue;
+					if (entry.isDirectory()) folders.push(entry.name);
+					else files.push(entry.name);
+				}
+				return fsSuccess(res, { folders, files }, method);
+			} catch (err) {
+				if (err && err.code === "ENOENT" && isOptionalAssetPath(segments)) {
+					return fsSuccess(res, { folders: [], files: [] }, method);
+				}
+				return fsFailure(res, 404, `ENOENT: 目录不存在 (${rawDir})`, method);
+			}
+		}
+
+		if (pathname === "/readFile" || pathname === "/readFileAsText") {
+			const rawName = reqUrl.searchParams.get("fileName") ?? "";
+			const segments = parseSafeSegments(rawName);
+			if (segments === null || segments.length === 0) {
+				return fsFailure(res, 400, "EINVAL: 非法文件路径", method);
+			}
+			const full = resolveInside(config.clientDir, segments);
+			if (!full) return fsFailure(res, 400, "EINVAL: 路径越界", method);
+
+			try {
+				if (pathname === "/readFileAsText") {
+					const text = await fsp.readFile(full, "utf-8");
+					return fsSuccess(res, text, method);
+				}
+				const buf = await fsp.readFile(full);
+				return fsSuccess(res, [...new Uint8Array(buf)], method);
+			} catch {
+				return fsFailure(res, 404, `ENOENT: 文件不存在 (${rawName})`, method);
+			}
+		}
+
+		return false;
+	}
+
+	return async function httpHandler(req, res) {
+		const method = req.method || "GET";
+		const rawPathOnly = (req.url || "/").split(/[?#]/, 1)[0];
+		let rawDecodedPath;
+		try {
+			rawDecodedPath = decodeURIComponent(rawPathOnly);
+		} catch {
+			return sendJson(res, 400, { error: "Invalid URL encoding" }, method);
+		}
+		if (
+			rawDecodedPath.includes("\0") ||
+			rawDecodedPath.includes("\\") ||
+			rawDecodedPath.split("/").includes("..")
+		) {
+			return sendText(res, 403, "text/plain; charset=utf-8", "Forbidden", method);
+		}
+
+		let reqUrl;
+		try {
+			reqUrl = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+		} catch {
+			return sendJson(res, 400, { error: "Bad Request" }, method);
+		}
+
+		let pathname;
+		try {
+			pathname = decodeURIComponent(reqUrl.pathname);
+		} catch {
+			return sendJson(res, 400, { error: "Invalid URL encoding" }, method);
+		}
+
+		if (pathname.includes("\0")) {
+			return sendJson(res, 400, { error: "Invalid path" }, method);
+		}
+
+		if (MUTATING_FS_ROUTES.has(pathname)) {
+			return fsFailure(res, 403, "EACCES: 只读服务器禁止写入文件", method);
+		}
+
+		if (method === "OPTIONS") {
+			res.writeHead(204, {
+				"Access-Control-Allow-Methods": "GET, HEAD, OPTIONS",
+				"Access-Control-Allow-Headers": "Content-Type",
+			});
+			res.end();
+			return;
+		}
+
+		if (method !== "GET" && method !== "HEAD") {
+			return sendJson(res, 405, { error: "Method Not Allowed" }, method);
+		}
+
+		// Health and live lobby status endpoints
+		if (pathname === "/healthz") {
+			const { clientReady, version, assetMode } = getBundleStatus();
+			return sendJson(
+				res,
+				200,
+				{
+					ok: true,
+					version,
+					clientReady,
+					assetMode,
+					uptimeSec: Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000)),
+				},
+				method,
+			);
+		}
+
+		if (pathname === "/api/status") {
+			const { clientReady, version, assetMode } = getBundleStatus();
+			return sendJson(
+				res,
+				200,
+				{
+					serverName: config.serverName,
+					version,
+					clientReady,
+					assetMode,
+					uptimeSec: Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000)),
+					startedAt,
+					...lobby.getSnapshot(),
+				},
+				method,
+			);
+		}
+
+		// Status panel UI
+		if (pathname === "/panel" || pathname === "/panel/") {
+			const served = await serveFile(res, path.join(panelDir, "index.html"), method, {
+				contentType: "text/html; charset=utf-8",
+				cacheControl: "no-cache",
+			});
+			if (served) return;
+		}
+		if (pathname === "/_panel/styles.css") {
+			const served = await serveFile(res, path.join(panelDir, "styles.css"), method, {
+				contentType: "text/css; charset=utf-8",
+				cacheControl: "no-cache",
+			});
+			if (served) return;
+		}
+		if (pathname === "/_panel/app.js") {
+			const served = await serveFile(res, path.join(panelDir, "app.js"), method, {
+				contentType: "text/javascript; charset=utf-8",
+				cacheControl: "no-cache",
+			});
+			if (served) return;
+		}
+
+		// Client bridge setting lib.hallURL to this server's WS endpoint
+		if (pathname === "/_server/client-bridge.js") {
+			return sendText(res, 200, "text/javascript; charset=utf-8", CLIENT_BRIDGE_SOURCE, method, {
+				"Cache-Control": "no-cache",
+			});
+		}
+
+		// Virtual JS response for Noname JIT probe (required on non-localhost HTTPS origins)
+		if (pathname === "/jit-test.ts" || pathname.endsWith("/jit-test.ts")) {
+			return sendText(
+				res,
+				200,
+				"text/javascript; charset=utf-8",
+				'export const text = "ts文件导入成功";\n',
+				method,
+				{ "Cache-Control": "no-cache" },
+			);
+		}
+
+		// Serve bundled Vue ESM browser script when index.html requests bare /vue
+		if (pathname === "/vue" || pathname.startsWith("/vue/")) {
+			const vuePath = await getVuePath();
+			if (vuePath) {
+				const served = await serveFile(res, vuePath, method, {
+					contentType: "text/javascript; charset=utf-8",
+					cacheControl: "public, max-age=86400",
+				});
+				if (served) return;
+			}
+			return sendText(res, 404, "text/plain; charset=utf-8", "Vue bundle not found", method);
+		}
+
+		// Service worker with root scope header
+		if (pathname === "/service-worker.js") {
+			const served = await serveFile(res, path.join(config.clientDir, "service-worker.js"), method, {
+				contentType: "text/javascript; charset=utf-8",
+				cacheControl: "no-cache",
+				extraHeaders: { "Service-Worker-Allowed": "/" },
+			});
+			if (served) return;
+			return sendText(res, 404, "text/plain; charset=utf-8", "service-worker.js not found", method);
+		}
+
+		// Read-only Noname filesystem compatibility endpoints
+		if (
+			pathname === "/checkFile" ||
+			pathname === "/checkDir" ||
+			pathname === "/getFileList" ||
+			pathname === "/readFile" ||
+			pathname === "/readFileAsText"
+		) {
+			await handleFsRead(reqUrl, pathname, res, method);
+			return;
+		}
+
+		// Web client entry with automatic hallURL bridge injection
+		if (pathname === "/" || pathname === "/index.html") {
+			const indexPath = path.join(config.clientDir, "index.html");
+			try {
+				const rawHtml = await fsp.readFile(indexPath, "utf-8");
+				const patched = injectClientBridge(rawHtml);
+				return sendText(res, 200, "text/html; charset=utf-8", patched, method, {
+					"Cache-Control": "no-cache",
+				});
+			} catch {
+				return sendText(
+					res,
+					503,
+					"text/html; charset=utf-8",
+					renderMissingClientPage(config.nonameVersion),
+					method,
+					{ "Cache-Control": "no-store" },
+				);
+			}
+		}
+
+		// Mode smart resolution: /mode/<name>/index.js -> fallback /mode/<name>.js
+		const modeMatch = pathname.match(/^\/mode\/([^/]+)\/index\.js$/);
+		if (modeMatch) {
+			const modeName = modeMatch[1];
+			if (!modeName.includes("..") && !modeName.startsWith(".")) {
+				const dirCandidate = resolveInside(config.clientDir, ["mode", modeName, "index.js"]);
+				if (dirCandidate && (await serveFile(res, dirCandidate, method, { contentType: "text/javascript; charset=utf-8", cacheControl: "public, max-age=3600" }))) {
+					return;
+				}
+				const fileCandidate = resolveInside(config.clientDir, ["mode", `${modeName}.js`]);
+				if (fileCandidate && (await serveFile(res, fileCandidate, method, { contentType: "text/javascript; charset=utf-8", cacheControl: "public, max-age=3600" }))) {
+					return;
+				}
+			}
+			return sendText(res, 404, "text/plain; charset=utf-8", "Mode Not Found", method);
+		}
+
+		// Safe static file serving from public/noname/ (allows node_modules/.pnpm/)
+		const segments = parseSafeSegments(pathname, { allowPnpm: true });
+		if (segments === null) {
+			return sendText(res, 403, "text/plain; charset=utf-8", "Forbidden", method);
+		}
+
+		const fullPath = resolveInside(config.clientDir, segments);
+		if (!fullPath) {
+			return sendText(res, 403, "text/plain; charset=utf-8", "Forbidden", method);
+		}
+
+		const relPath = segments.join("/");
+		const ext = path.extname(fullPath).toLowerCase();
+		const served = await serveFile(res, fullPath, method, {
+			cacheControl: getCacheHeader(ext, relPath),
+		});
+		if (served) return;
+
+		// Hybrid CDN redirect for missing heavy assets (image/, audio/, extension/)
+		if (redirectToCdn(res, segments, method)) {
+			return;
+		}
+
+		return sendText(res, 404, "text/plain; charset=utf-8", "Not Found", method);
+	};
+}

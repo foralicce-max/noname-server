@@ -1,0 +1,10 @@
+node_modules/
+public/noname/
+.env
+.env.*
+!.env.example
+!deploy/.env.example
+.firebaserc
+coverage/
+*.log
+.DS_Store

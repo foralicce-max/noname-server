@@ -1,0 +1,366 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import http from "node:http";
+import path from "node:path";
+import { after, before, test } from "node:test";
+import WebSocket from "ws";
+
+import { createAppServer } from "../src/server.js";
+
+let app;
+let baseUrl;
+let wsBaseUrl;
+
+function createWsClient(wsPath = "/ws") {
+	const ws = new WebSocket(`${wsBaseUrl}${wsPath}`);
+	const queue = [];
+	const waiters = [];
+
+	ws.on("message", data => {
+		const raw = data.toString();
+		if (waiters.length > 0) {
+			const resolve = waiters.shift();
+			resolve(raw);
+		} else {
+			queue.push(raw);
+		}
+	});
+
+	const nextRaw = (timeoutMs = 3000) => {
+		if (queue.length > 0) {
+			return Promise.resolve(queue.shift());
+		}
+		return new Promise((resolve, reject) => {
+			const timer = setTimeout(() => {
+				const idx = waiters.indexOf(onMsg);
+				if (idx !== -1) waiters.splice(idx, 1);
+				reject(new Error(`Timed out waiting for WS message after ${timeoutMs}ms`));
+			}, timeoutMs);
+			const onMsg = msg => {
+				clearTimeout(timer);
+				resolve(msg);
+			};
+			waiters.push(onMsg);
+		});
+	};
+
+	const nextJson = async (predicate, timeoutMs = 3000) => {
+		const deadline = Date.now() + timeoutMs;
+		while (true) {
+			const remaining = Math.max(50, deadline - Date.now());
+			const raw = await nextRaw(remaining);
+			if (raw === "heartbeat") {
+				if (!predicate) return raw;
+				continue;
+			}
+			const parsed = JSON.parse(raw);
+			if (!predicate || predicate(parsed)) {
+				return parsed;
+			}
+		}
+	};
+
+	const waitOpen = () =>
+		new Promise((resolve, reject) => {
+			ws.once("open", resolve);
+			ws.once("error", reject);
+		});
+
+	const waitClose = () =>
+		new Promise(resolve => {
+			if (ws.readyState === WebSocket.CLOSED) return resolve();
+			ws.once("close", resolve);
+		});
+
+	return { ws, nextRaw, nextJson, waitOpen, waitClose };
+}
+
+before(async () => {
+	app = createAppServer({
+		port: 0,
+		host: "127.0.0.1",
+		serverName: "测试无名杀服务器",
+		heartbeatIntervalMs: 600,
+		keyCheckTimeoutMs: 2000,
+		bannedKeywords: ["违禁词"],
+	});
+	const addr = await app.start();
+	baseUrl = `http://127.0.0.1:${addr.port}`;
+	wsBaseUrl = `ws://127.0.0.1:${addr.port}`;
+});
+
+after(async () => {
+	if (app) await app.stop();
+});
+
+test("healthz and api/status report ready client without leaking secrets", async () => {
+	const healthRes = await fetch(`${baseUrl}/healthz`);
+	assert.equal(healthRes.status, 200);
+	const health = await healthRes.json();
+	assert.equal(health.ok, true);
+	assert.equal(health.clientReady, true);
+	assert.equal(health.assetMode, "hybrid-cdn");
+
+	const statusRes = await fetch(`${baseUrl}/api/status`);
+	assert.equal(statusRes.status, 200);
+	const status = await statusRes.json();
+	assert.equal(status.serverName, "测试无名杀服务器");
+	assert.equal(status.onlineCount, 0);
+	assert.equal(status.roomCount, 0);
+	assert.deepEqual(status.rooms, []);
+	assert.deepEqual(status.events, []);
+});
+
+test("panel UI assets load cleanly with proper headers", async () => {
+	const panelRes = await fetch(`${baseUrl}/panel`);
+	assert.equal(panelRes.status, 200);
+	assert.match(panelRes.headers.get("content-type") || "", /text\/html/);
+	const html = await panelRes.text();
+	assert.match(html, /进入网页版无名杀/);
+	assert.match(html, /color-scheme/);
+
+	const cssRes = await fetch(`${baseUrl}/_panel/styles.css`);
+	assert.equal(cssRes.status, 200);
+	assert.match(cssRes.headers.get("content-type") || "", /text\/css/);
+
+	const jsRes = await fetch(`${baseUrl}/_panel/app.js`);
+	assert.equal(jsRes.status, 200);
+	assert.match(jsRes.headers.get("content-type") || "", /text\/javascript/);
+});
+
+test("Noname web client compatibility shims work properly", async () => {
+	// Root index.html injects client-bridge.js
+	const rootRes = await fetch(`${baseUrl}/`);
+	assert.equal(rootRes.status, 200);
+	const rootHtml = await rootRes.text();
+	assert.match(rootHtml, /\/_server\/client-bridge\.js/);
+
+	const bridgeRes = await fetch(`${baseUrl}/_server/client-bridge.js`);
+	assert.equal(bridgeRes.status, 200);
+	assert.match(bridgeRes.headers.get("content-type") || "", /text\/javascript/);
+	assert.match(await bridgeRes.text(), /lib\.hallURL/);
+
+	// Virtual JS response for /jit-test.ts
+	const jitRes = await fetch(`${baseUrl}/jit-test.ts`);
+	assert.equal(jitRes.status, 200);
+	assert.match(jitRes.headers.get("content-type") || "", /text\/javascript/);
+	const jitBody = await jitRes.text();
+	assert.equal(jitBody.includes(": string"), false);
+	assert.match(jitBody, /export const text =/);
+
+	// Bundled /vue route
+	const vueRes = await fetch(`${baseUrl}/vue`);
+	assert.equal(vueRes.status, 200);
+	assert.match(vueRes.headers.get("content-type") || "", /text\/javascript/);
+	const vueHead = (await vueRes.text()).slice(0, 500);
+	assert.ok(vueHead.length > 100);
+
+	// service-worker.js header
+	const swRes = await fetch(`${baseUrl}/service-worker.js`);
+	assert.equal(swRes.status, 200);
+	assert.equal(swRes.headers.get("service-worker-allowed"), "/");
+	assert.match(swRes.headers.get("content-type") || "", /text\/javascript/);
+
+	// node_modules/.pnpm/ file is accessible
+	const pnpmRoot = path.join(app.config.clientDir, "node_modules", ".pnpm");
+	const firstEntry = fs.readdirSync(pnpmRoot).find(name => name.startsWith("vue@"));
+	assert.ok(firstEntry, "expected vue@ entry inside node_modules/.pnpm");
+	const pnpmFileRes = await fetch(
+		`${baseUrl}/node_modules/.pnpm/${encodeURIComponent(firstEntry)}/node_modules/vue/dist/vue.esm-browser.js`,
+	);
+	assert.equal(pnpmFileRes.status, 200);
+
+	// mode/:name/index.js fallback to mode/:name.js
+	const modeRes = await fetch(`${baseUrl}/mode/identity/index.js`);
+	assert.equal(modeRes.status, 200);
+	assert.match(modeRes.headers.get("content-type") || "", /text\/javascript/);
+});
+
+test("read-only FS endpoints, write rejection, path traversal guard, and CDN redirect", async () => {
+	const checkJs = await (await fetch(`${baseUrl}/checkFile?fileName=noname.js`)).json();
+	assert.equal(checkJs.success, true);
+	assert.equal(checkJs.data, "file");
+
+	const checkMissing = await (await fetch(`${baseUrl}/checkFile?fileName=noname.config.txt`)).json();
+	assert.equal(checkMissing.success, true);
+	assert.deepEqual(checkMissing.data, {});
+
+	const checkExt = await (await fetch(`${baseUrl}/checkDir?dir=extension`)).json();
+	assert.equal(checkExt.success, true);
+	assert.equal(checkExt.data, "directory");
+
+	const extList = await (await fetch(`${baseUrl}/getFileList?dir=extension`)).json();
+	assert.equal(extList.success, true);
+	assert.deepEqual(extList.data, { folders: [], files: [] });
+
+	const readText = await (await fetch(`${baseUrl}/readFileAsText?fileName=game/build-info.json`)).json();
+	assert.equal(readText.success, true);
+	assert.equal(typeof readText.data, "string");
+
+	const readBytes = await (await fetch(`${baseUrl}/readFile?fileName=game/build-info.json`)).json();
+	assert.equal(readBytes.success, true);
+	assert.ok(Array.isArray(readBytes.data) && readBytes.data.length > 0);
+
+	// Write routes rejected with 403
+	for (const route of ["/writeFile", "/removeFile", "/createDir", "/removeDir"]) {
+		const r = await fetch(`${baseUrl}${route}`, { method: route === "/writeFile" ? "POST" : "GET" });
+		assert.equal(r.status, 403, `${route} should be forbidden`);
+		const body = await r.json();
+		assert.equal(body.success, false);
+		assert.equal(body.code, 403);
+	}
+
+	// Path traversal and hidden files blocked
+	const traversalRes = await fetch(`${baseUrl}/checkFile?fileName=../package.json`);
+	assert.equal(traversalRes.status, 400);
+
+	const hiddenStatic = await fetch(`${baseUrl}/.noname-bundle.json`);
+	assert.equal(hiddenStatic.status, 403);
+
+	const rawTraversalStatus = await new Promise((resolve, reject) => {
+		const url = new URL(baseUrl);
+		const req = http.request(
+			{ hostname: url.hostname, port: url.port, path: "/%2e%2e/package.json", method: "GET" },
+			res => {
+				res.resume();
+				resolve(res.statusCode);
+			},
+		);
+		req.on("error", reject);
+		req.end();
+	});
+	assert.equal(rawTraversalStatus, 403);
+
+	// Heavy asset redirects to jsDelivr CDN
+	const cdnRes = await fetch(`${baseUrl}/image/character/caocao.jpg`, { redirect: "manual" });
+	assert.equal(cdnRes.status, 302);
+	assert.equal(
+		cdnRes.headers.get("location"),
+		"https://cdn.jsdelivr.net/gh/libnoname/noname@v1.11.7/apps/core/image/character/caocao.jpg",
+	);
+});
+
+test("WebSocket lobby rejects unknown paths and handles full multiplayer lifecycle", async () => {
+	// Reject invalid WS upgrade path
+	await new Promise(resolve => {
+		const bad = new WebSocket(`${wsBaseUrl}/unknown`);
+		bad.on("unexpected-response", (_req, res) => {
+			assert.equal(res.statusCode, 404);
+			resolve();
+		});
+		bad.on("error", () => resolve());
+	});
+
+	// Host connects on /ws, Guest connects on /
+	const host = createWsClient("/ws");
+	const guest = createWsClient("/");
+	await Promise.all([host.waitOpen(), guest.waitOpen()]);
+
+	const hostInit = await host.nextJson(m => m[0] === "roomlist");
+	const guestInit = await guest.nextJson(m => m[0] === "roomlist");
+	const guestWsid = guestInit[4];
+	assert.equal(typeof hostInit[4], "string");
+	assert.equal(typeof guestWsid, "string");
+
+	// Send keys
+	host.ws.send(JSON.stringify(["server", "key", ["host-key-1", "1.11.7"]]));
+	guest.ws.send(JSON.stringify(["server", "key", ["guest-key-2", "1.11.7"]]));
+
+	// Host creates room and sets config
+	host.ws.send(JSON.stringify(["server", "create", "host-key-1", "曹操房主", "caocao", {}, "identity"]));
+	const created = await host.nextJson(m => m[0] === "createroom");
+	assert.equal(created[1], "host-key-1");
+
+	const roomCfg = {
+		mode: "identity",
+		player_number: 8,
+		gameStarted: false,
+		observe: true,
+		observeReady: false,
+		title: "好友局",
+	};
+	host.ws.send(JSON.stringify(["server", "config", roomCfg]));
+
+	const guestRooms = await guest.nextJson(m => m[0] === "updaterooms" && m[1].length === 1);
+	assert.equal(guestRooms[1][0][0], "曹操房主");
+	assert.equal(guestRooms[1][0][4], "host-key-1");
+
+	// Events: banned keyword rejected, valid event created, guest joins and leaves
+	const futureUtc = Date.now() + 3600_000;
+	guest.ws.send(
+		JSON.stringify([
+			"server",
+			"events",
+			{ utc: futureUtc, day: 1, hour: 20, content: "包含违禁词", nickname: "刘备", avatar: "liubei" },
+			"guest-key-2",
+		]),
+	);
+	const deniedEv = await guest.nextJson(m => m[0] === "eventsdenied");
+	assert.equal(deniedEv[1], "ban");
+
+	guest.ws.send(
+		JSON.stringify([
+			"server",
+			"events",
+			{ utc: futureUtc, day: 1, hour: 20, content: "今晚八点国战", nickname: "刘备", avatar: "liubei" },
+			"guest-key-2",
+		]),
+	);
+	const evUpdate = await guest.nextJson(m => m[0] === "updateevents" && m[1].length === 1);
+	const evId = evUpdate[1][0].id;
+	assert.equal(evUpdate[1][0].content, "今晚八点国战");
+
+	// Check /api/status reflects online room and event without leaking keys
+	const liveStatus = await (await fetch(`${baseUrl}/api/status`)).json();
+	assert.equal(liveStatus.onlineCount, 2);
+	assert.equal(liveStatus.roomCount, 1);
+	assert.equal(liveStatus.rooms[0].host, "曹操房主");
+	assert.equal(liveStatus.rooms[0].mode, "identity");
+	assert.equal(liveStatus.events.length, 1);
+	assert.equal(JSON.stringify(liveStatus).includes("host-key-1"), false);
+	assert.equal(JSON.stringify(liveStatus).includes("guest-key-2"), false);
+
+	// Guest leaves event -> auto pruned
+	guest.ws.send(JSON.stringify(["server", "events", evId, "guest-key-2", "leave"]));
+	const evPruned = await guest.nextJson(m => m[0] === "updateevents" && m[1].length === 0);
+	assert.equal(evPruned[1].length, 0);
+
+	// Guest enters host room
+	guest.ws.send(JSON.stringify(["server", "enter", "host-key-1", "刘备客机", "liubei"]));
+	const connNotice = await host.nextJson(m => m[0] === "onconnection");
+	assert.equal(connNotice[1], guestWsid);
+
+	// Bidirectional relay: guest -> host (onmessage), host -> guest (send)
+	guest.ws.send(JSON.stringify(["hello-from-guest"]));
+	const relayedToHost = await host.nextJson(m => m[0] === "onmessage");
+	assert.equal(relayedToHost[1], guestWsid);
+	assert.equal(relayedToHost[2], JSON.stringify(["hello-from-guest"]));
+
+	host.ws.send(JSON.stringify(["server", "send", guestWsid, JSON.stringify(["welcome-from-host"])]));
+	const relayedToGuest = await guest.nextJson(m => m[0] === "welcome-from-host");
+	assert.deepEqual(relayedToGuest, ["welcome-from-host"]);
+
+	// Heartbeat echo keeps connections alive
+	const hbMsg = await host.nextRaw(2000);
+	assert.equal(hbMsg, "heartbeat");
+	host.ws.send("heartbeat");
+	const hbGuest = await guest.nextRaw(2000);
+	assert.equal(hbGuest, "heartbeat");
+	guest.ws.send("heartbeat");
+
+	// Host disconnects -> guest receives selfclose, room cleaned up
+	host.ws.close();
+	await host.waitClose();
+
+	const selfclose = await guest.nextJson(m => m[0] === "selfclose");
+	assert.deepEqual(selfclose, ["selfclose"]);
+
+	guest.ws.close();
+	await guest.waitClose();
+
+	// Allow close listeners to finish
+	await new Promise(r => setTimeout(r, 80));
+	const finalStatus = await (await fetch(`${baseUrl}/api/status`)).json();
+	assert.equal(finalStatus.onlineCount, 0);
+	assert.equal(finalStatus.roomCount, 0);
+});

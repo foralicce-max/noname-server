@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="color-scheme" content="light dark" />
+  <title>无名杀联机大厅 | 状态与连接指引</title>
+  <link rel="stylesheet" href="/_panel/styles.css" />
+  <script type="module" src="/_panel/app.js"></script>
+</head>
+<body>
+  <a href="#main-content" class="skip-link visually-hidden">跳转到主要内容</a>
+
+  <header class="site-header">
+    <div class="shell header-inner">
+      <div class="brand">
+        <span class="seal" aria-hidden="true">杀</span>
+        <div>
+          <p class="eyebrow" id="server-version">无名杀联机服务</p>
+          <p class="brand-name" id="server-name">无名杀联机服务器</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <a class="btn btn-primary" href="/">进入网页版无名杀</a>
+        <button type="button" class="btn btn-secondary" id="refresh-btn">刷新状态</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="shell main-grid">
+    <section class="hero-card" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <h1 id="page-title" tabindex="-1">网页版直接开局，多端同厅联机</h1>
+        <p class="lead">
+          打开网页版即可进入无名杀大厅，也可复制下方联机地址，在手机端、桌面端或其他网页端与好友一同创建房间与约局。
+        </p>
+        <div class="status-pills">
+          <span class="pill" id="service-pill">状态读取中</span>
+          <span class="pill pill-muted" id="asset-pill">资源检测中</span>
+          <span class="pill pill-muted" id="uptime-pill">运行时间 —</span>
+        </div>
+      </div>
+      <div class="address-panel" aria-labelledby="connect-heading">
+        <h2 id="connect-heading">联机地址</h2>
+        <div class="address-row">
+          <label for="ws-url-primary">推荐联机地址（含路径）</label>
+          <div class="copy-group">
+            <input id="ws-url-primary" type="text" readonly value="" aria-describedby="ws-primary-hint" />
+            <button type="button" class="btn btn-copy" data-copy-target="ws-url-primary">复制推荐地址</button>
+          </div>
+          <p id="ws-primary-hint" class="field-hint">兼容网页版、安卓、iOS 及桌面端最新版联机入口。</p>
+        </div>
+        <div class="address-row">
+          <label for="ws-url-root">兼容联机地址（根路径）</label>
+          <div class="copy-group">
+            <input id="ws-url-root" type="text" readonly value="" aria-describedby="ws-root-hint" />
+            <button type="button" class="btn btn-copy" data-copy-target="ws-url-root">复制根地址</button>
+          </div>
+          <p id="ws-root-hint" class="field-hint">若旧版客户端无法识别带路径地址，可尝试填写此地址。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="stats-grid" aria-label="实时在线统计">
+      <article class="stat-card">
+        <p class="stat-label">当前在线玩家</p>
+        <p class="stat-value" id="stat-online">—</p>
+      </article>
+      <article class="stat-card">
+        <p class="stat-label">大厅空闲玩家</p>
+        <p class="stat-value" id="stat-lobby">—</p>
+      </article>
+      <article class="stat-card">
+        <p class="stat-label">活跃房间</p>
+        <p class="stat-value" id="stat-rooms">—</p>
+      </article>
+      <article class="stat-card">
+        <p class="stat-label">近期约局</p>
+        <p class="stat-value" id="stat-events">—</p>
+      </article>
+    </section>
+
+    <section class="panel-card" aria-labelledby="rooms-heading">
+      <div class="section-head">
+        <div>
+          <h2 id="rooms-heading">活跃房间</h2>
+          <p class="section-note" id="last-updated">每 5 秒自动同步</p>
+        </div>
+      </div>
+
+      <div tabindex="0" role="region" aria-labelledby="rooms-heading" class="table-wrapper">
+        <table class="rooms-table">
+          <caption>当前联机大厅中的公开房间列表</caption>
+          <thead>
+            <tr>
+              <th scope="col">房主</th>
+              <th scope="col">房间说明</th>
+              <th scope="col">模式</th>
+              <th scope="col">人数</th>
+              <th scope="col">状态</th>
+            </tr>
+          </thead>
+          <tbody id="rooms-tbody">
+            <tr class="empty-row">
+              <td colspan="5">当前暂无公开房间，点击上方「进入网页版无名杀」即可创建房间。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="split-grid">
+      <section class="panel-card" aria-labelledby="events-heading">
+        <h2 id="events-heading">近期约局</h2>
+        <ul class="event-list" id="events-list">
+          <li class="event-empty">暂无约局公告，可在联机大厅中发起约局。</li>
+        </ul>
+      </section>
+
+      <section class="panel-card" aria-labelledby="guide-heading">
+        <h2 id="guide-heading">多端连接指引</h2>
+        <ol class="guide-list">
+          <li>
+            <strong>网页端即开即玩</strong>
+            <p>点击「进入网页版无名杀」，进入「联机」模式后地址框将自动填入本服地址，点击「连接」即可进入大厅。</p>
+          </li>
+          <li>
+            <strong>Android / iOS 客户端</strong>
+            <p>打开无名杀客户端 → 切换至「联机」模式 → 粘贴上方「推荐联机地址」并点击连接。连接时请保留 <code>wss://</code> 前缀。</p>
+          </li>
+          <li>
+            <strong>Windows / macOS 桌面端</strong>
+            <p>在主菜单打开「选项 → 联机 → 联机大厅」，或在联机模式界面直接粘贴上方地址即可与网页端玩家同桌对局。</p>
+          </li>
+          <li>
+            <strong>创建与加入房间</strong>
+            <p>进入大厅后可选择身份、国战、斗地主等模式建房；若开启旁观且准备就绪，好友在对局开始后也可进入观战。</p>
+          </li>
+        </ol>
+      </section>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="shell footer-inner">
+      <p>本页面仅展示实时匿名大厅状态，不记录玩家网络地址与个人隐私。</p>
+      <p><a href="/">返回游戏入口</a></p>
+    </div>
+  </footer>
+
+  <div id="live-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+</body>
+</html>

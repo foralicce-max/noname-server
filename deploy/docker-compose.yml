@@ -6,6 +6,8 @@ services:
       args:
         NONAME_VERSION: ${NONAME_VERSION:-v1.11.7}
         CLIENT_MODE: ${CLIENT_MODE:-core}
+        DECADE_UI_REF: ${DECADE_UI_REF:-31182847b16f820ab1cb738feeb0957459e5c99e}
+        DEFAULT_UI_STYLE: ${DEFAULT_UI_STYLE:-off}
     container_name: noname-server
     restart: unless-stopped
     ports:
@@ -16,6 +18,9 @@ services:
       SERVER_NAME: ${SERVER_NAME:-无名杀联机服务器}
       NONAME_VERSION: ${NONAME_VERSION:-v1.11.7}
       ASSET_CDN_BASE: ${ASSET_CDN_BASE:-}
+      DECADE_UI_REF: ${DECADE_UI_REF:-31182847b16f820ab1cb738feeb0957459e5c99e}
+      DECADE_UI_CDN_BASE: ${DECADE_UI_CDN_BASE:-}
+      DEFAULT_UI_STYLE: ${DEFAULT_UI_STYLE:-off}
       HEARTBEAT_INTERVAL_MS: ${HEARTBEAT_INTERVAL_MS:-25000}
       KEY_CHECK_TIMEOUT_MS: ${KEY_CHECK_TIMEOUT_MS:-5000}
       MAX_CLIENTS: ${MAX_CLIENTS:-500}

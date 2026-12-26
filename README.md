@@ -11,12 +11,13 @@
 
 ## 核心特性
 
-- **精简核心 + 在线图音混合模式（默认）**：仅下载约 39 MiB 的 `noname.core.zip` 核心包，缺失的武将图片、音频和官方扩展自动 `302` 重定向至 jsDelivr CDN，部署快、体积小；也可切换为 `full` 完整离线包模式。
+- **默认手杀（移动版）界面**：集成开源 [`zziyoo/decadeUI`](https://github.com/zziyoo/decadeUI)（GPL-3.0），开箱默认启用**手杀（`off` / `shousha`）风格**与手杀出牌指示线；核心代码与骨骼动画本地托管，大量图音/卡牌皮肤/字体资源通过 `jsDelivr` 按需加载（全量模式全部本地托管）。老访客刷新页面会自动导入并启用，玩家也可在游戏内「选项 → 扩展 → 十周年UI → 切换样式」切换 7 套风格（桌面端支持 `Alt+1~7`）。
+- **精简核心 + 在线图音混合模式（默认）**：仅下载约 39 MiB 的 `noname.core.zip` 核心包与精简 UI 扩展包，缺失的武将图片、音频和 UI 美术资源自动 `302` 重定向至 jsDelivr CDN，部署快、体积小；也可切换为 `full` 完整离线包模式。
 - **网页端兼容性修复**：
   - 自动拦截 `/vue` 并返回内置 Vue ESM 浏览器包，避免裸模块脚本加载失败。
   - 自动拦截 `/jit-test.ts` 并返回合法 JS，解决非 `localhost` HTTPS 域名下 ServiceWorker 跳过转译导致的语法错误。
   - 允许读取 `node_modules/.pnpm/` 资源，同时拦截路径穿越及其他隐藏文件。
-  - 提供只读文件系统接口（`/checkFile`、`/checkDir`、`/getFileList`、`/readFile`、`/readFileAsText`），拒绝一切写入操作（HTTP `403`）。
+  - 提供只读文件系统接口（`/checkFile`、`/checkDir`、`/getFileList`、`/readFile`、`/readFileAsText`），并通过清单索引精确返回扩展资源列表，拒绝一切写入操作（HTTP `403`）。
   - 自动回退解析 `/mode/<name>/index.js` → `/mode/<name>.js`。
 - **单端口 HTTP + WebSocket 复用**：同时接受 `/ws`、`/ws/` 和 `/` 升级连接，默认 `25s` 心跳保活，适配云托管与反向代理。
 
@@ -28,9 +29,12 @@
 # 1. 安装依赖（仅依赖 ws）
 npm install
 
-# 2. 下载官方无名杀核心包（约 39 MiB）
+# 2. 下载官方无名杀核心包与手杀 UI 扩展（约 39 MiB 核心 + 精简 UI）
 npm run setup:client
-# 若需要完整离线图音包（约 1.2 GiB）：
+# 单独更新/安装手杀 UI 扩展：
+# npm run setup:ui        （精简核心 + 在线图音）
+# npm run setup:ui:full   （完整扩展资源本地化）
+# 若需要全量离线包：
 # npm run setup:client:full
 
 # 3. 启动服务
@@ -47,10 +51,13 @@ npm start
 所有容器与反向代理配置均位于 [`deploy/`](./deploy/) 目录：
 
 ```bash
-# 基础 HTTP 启动（默认精简核心 + CDN 图音）
+# 基础 HTTP 启动（默认精简核心 + 手杀 UI + CDN 图音）
 docker compose -f deploy/docker-compose.yml up -d --build
 
-# 完整离线资源模式（镜像构建时会下载 noname.full.zip）
+# 切回原版经典 UI
+DEFAULT_UI_STYLE=classic docker compose -f deploy/docker-compose.yml up -d --build
+
+# 完整离线资源模式（镜像构建时会下载全量包）
 CLIENT_MODE=full docker compose -f deploy/docker-compose.yml up -d --build
 ```
 
@@ -72,7 +79,7 @@ DOMAIN=sgs.example.com docker compose -f deploy/docker-compose.yml --profile htt
 ## 多端联机方法
 
 - **网页端**：直接打开 `/` → 选择「联机」模式，地址框已自动填入本服 `wss://.../ws` 地址，点击「连接」。
-- **Android / iOS / Windows / macOS 客户端**：打开「联机」模式（或在「选项 → 联机 → 联机大厅」中），粘贴 `/panel` 页面复制的联机地址并保留 `wss://` 前缀即可与网页端同厅联机。
+- **Android / iOS / Windows / macOS 客户端**：打开「联机」模式（或在「选项 → 联机 → 联机大厅」中），粘贴 `/panel` 页面复制的联机地址并保留 `wss://` 前缀即可与网页端同厅联机。客户端各自的本地 UI 风格互相独立，不影响联机兼容性。
 
 ## 环境变量
 
@@ -85,7 +92,10 @@ DOMAIN=sgs.example.com docker compose -f deploy/docker-compose.yml --profile htt
 | `SERVER_NAME` | `无名杀联机服务器` | 状态面板展示名称 |
 | `NONAME_VERSION` | `v1.11.7` | 目标无名杀版本标签 |
 | `NONAME_CLIENT_DIR` | `./public/noname` | 网页客户端静态文件目录 |
-| `ASSET_CDN_BASE` | jsDelivr 官方源 | 图音/扩展回退 CDN 前缀；设 `off` 禁用 |
+| `DEFAULT_UI_STYLE` | `off` | 默认界面风格（`off`=手杀，`on`=十周年，`othersOff`=一将成名，`onlineUI`=online，`babysha`=欢乐三国杀，`codename`=名将杀，`threedol`=ol3d，`classic`=原版经典） |
+| `DECADE_UI_REF` | 固定提交 SHA | `zziyoo/decadeUI` 扩展版本引用 |
+| `DECADE_UI_CDN_BASE` | jsDelivr 官方源 | `十周年UI` 图音/字体回退 CDN 前缀；设 `off` 禁用 |
+| `ASSET_CDN_BASE` | jsDelivr 官方源 | 无名杀本体图音/扩展回退 CDN 前缀；设 `off` 禁用 |
 | `HEARTBEAT_INTERVAL_MS` | `25000` | WebSocket 心跳间隔（毫秒） |
 | `KEY_CHECK_TIMEOUT_MS` | `5000` | 客户端 `key` 握手超时（毫秒） |
 | `MAX_CLIENTS` | `500` | 最大同时在线连接数 |

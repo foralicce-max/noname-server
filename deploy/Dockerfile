@@ -4,6 +4,8 @@ FROM node:22-alpine AS builder
 
 ARG NONAME_VERSION=v1.11.7
 ARG CLIENT_MODE=core
+ARG DECADE_UI_REF=31182847b16f820ab1cb738feeb0957459e5c99e
+ARG DEFAULT_UI_STYLE=off
 
 WORKDIR /app
 
@@ -12,17 +14,22 @@ RUN apk add --no-cache unzip
 COPY package.json ./
 RUN npm install --omit=dev
 
-COPY scripts/fetch-client.mjs ./scripts/fetch-client.mjs
-RUN node scripts/fetch-client.mjs --mode "${CLIENT_MODE}" --version "${NONAME_VERSION}"
+COPY scripts/fetch-client.mjs scripts/fetch-decadeui.mjs ./scripts/
+RUN node scripts/fetch-client.mjs --mode "${CLIENT_MODE}" --version "${NONAME_VERSION}" \
+ && if [ "${DEFAULT_UI_STYLE}" != "classic" ]; then node scripts/fetch-decadeui.mjs --mode "${CLIENT_MODE}" --ref "${DECADE_UI_REF}"; fi
 
 FROM node:22-alpine AS runtime
 
 ARG NONAME_VERSION=v1.11.7
+ARG DECADE_UI_REF=31182847b16f820ab1cb738feeb0957459e5c99e
+ARG DEFAULT_UI_STYLE=off
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=8080 \
     NONAME_VERSION=${NONAME_VERSION} \
+    DECADE_UI_REF=${DECADE_UI_REF} \
+    DEFAULT_UI_STYLE=${DEFAULT_UI_STYLE} \
     TRUST_PROXY=true
 
 WORKDIR /app

@@ -43,6 +43,19 @@ export function loadConfig(overrides = {}) {
 			? ""
 			: String(rawCdn).replace(/\/+$/, "");
 
+	const decadeUiRef = overrides.decadeUiRef ?? process.env.DECADE_UI_REF ?? "31182847b16f820ab1cb738feeb0957459e5c99e";
+	const rawDecadeCdn =
+		overrides.decadeUiCdnBase !== undefined
+			? overrides.decadeUiCdnBase
+			: process.env.DECADE_UI_CDN_BASE !== undefined
+				? process.env.DECADE_UI_CDN_BASE
+				: `https://cdn.jsdelivr.net/gh/zziyoo/decadeUI@${decadeUiRef}`;
+	const normalizedDecadeCdn =
+		!rawDecadeCdn || String(rawDecadeCdn).toLowerCase() === "off"
+			? ""
+			: String(rawDecadeCdn).replace(/\/+$/, "");
+	const defaultUiStyle = overrides.defaultUiStyle ?? process.env.DEFAULT_UI_STYLE ?? "off";
+
 	return {
 		port: overrides.port !== undefined ? parsePort(overrides.port) : parsePort(process.env.PORT, 8080),
 		host: overrides.host ?? process.env.HOST ?? (process.env.K_SERVICE ? "0.0.0.0" : "127.0.0.1"),
@@ -52,6 +65,9 @@ export function loadConfig(overrides = {}) {
 			overrides.clientDir ?? process.env.NONAME_CLIENT_DIR ?? path.join(projectRoot, "public", "noname"),
 		),
 		assetCdnBase: normalizedCdn,
+		decadeUiRef,
+		decadeUiCdnBase: normalizedDecadeCdn,
+		defaultUiStyle,
 		heartbeatIntervalMs:
 			overrides.heartbeatIntervalMs ?? parsePositiveInt(process.env.HEARTBEAT_INTERVAL_MS, 25000),
 		keyCheckTimeoutMs:

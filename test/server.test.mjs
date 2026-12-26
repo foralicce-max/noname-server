@@ -191,7 +191,7 @@ test("read-only FS endpoints, write rejection, path traversal guard, and CDN red
 
 	const extList = await (await fetch(`${baseUrl}/getFileList?dir=extension`)).json();
 	assert.equal(extList.success, true);
-	assert.deepEqual(extList.data, { folders: [], files: [] });
+	assert.deepEqual(extList.data, { folders: ["十周年UI"], files: [] });
 
 	const readText = await (await fetch(`${baseUrl}/readFileAsText?fileName=game/build-info.json`)).json();
 	assert.equal(readText.success, true);
@@ -238,6 +238,75 @@ test("read-only FS endpoints, write rejection, path traversal guard, and CDN red
 		cdnRes.headers.get("location"),
 		"https://cdn.jsdelivr.net/gh/libnoname/noname@v1.11.7/apps/core/image/character/caocao.jpg",
 	);
+});
+
+test("Shousha UI (decadeUI) defaults, virtual manifest, local Spine, and CDN routing work", async () => {
+	const extEnc = encodeURIComponent("十周年UI");
+
+	// Status reports shousha preset
+	const status = await (await fetch(`${baseUrl}/api/status`)).json();
+	assert.equal(status.uiPreset, "shousha");
+	const health = await (await fetch(`${baseUrl}/healthz`)).json();
+	assert.equal(health.uiPreset, "shousha");
+
+	// game/config.json injects auto-import & Shousha defaults
+	const cfgRes = await fetch(`${baseUrl}/game/config.json`);
+	assert.equal(cfgRes.status, 200);
+	const cfg = await cfgRes.json();
+	assert.equal(cfg.layout, "nova");
+	assert.equal(cfg.card_style, "default");
+	assert.equal(cfg.extension_auto_import, true);
+	assert.ok(Array.isArray(cfg.extensions) && cfg.extensions.includes("十周年UI"));
+	assert.equal(cfg.extension_十周年UI_enable, true);
+	assert.equal(cfg.extension_十周年UI_newDecadeStyle, "off");
+	assert.equal(cfg.extension_十周年UI_chupaizhishi, "shousha");
+	assert.equal(cfg.extension_十周年UI_aloneEquip, true);
+	assert.ok(typeof cfg.extension_十周年UI_welcomeVersion === "string" && cfg.extension_十周年UI_welcomeVersion.length > 0);
+
+	// Extension entry & info.json served locally
+	const entryRes = await fetch(`${baseUrl}/extension/${extEnc}/extension.js`);
+	assert.equal(entryRes.status, 200);
+	assert.match(entryRes.headers.get("content-type") || "", /text\/javascript/);
+	const infoRes = await fetch(`${baseUrl}/extension/${extEnc}/info.json`);
+	assert.equal(infoRes.status, 200);
+	const info = await infoRes.json();
+	assert.equal(info.name, "十周年UI");
+
+	// Virtual manifest returns card skins dir listing
+	const cardSkins = await (
+		await fetch(`${baseUrl}/getFileList?dir=${encodeURIComponent("extension/十周年UI/image/card-skins/decade")}`)
+	).json();
+	assert.equal(cardSkins.success, true);
+	assert.ok(
+		Array.isArray(cardSkins.data?.files) && cardSkins.data.files.some(f => f.endsWith(".png")),
+		"expected decade card skin .png files from virtual manifest",
+	);
+
+	// Virtual manifest checkFile for CDN-hosted font
+	const fontCheck = await (
+		await fetch(`${baseUrl}/checkFile?fileName=${encodeURIComponent("extension/十周年UI/ui/assets/fonts/ZY.ttf")}`)
+	).json();
+	assert.equal(fontCheck.success, true);
+	assert.equal(fontCheck.data, "file");
+
+	// Missing font redirects to zziyoo/decadeUI jsDelivr CDN (not libnoname/noname)
+	const fontRes = await fetch(`${baseUrl}/extension/${extEnc}/ui/assets/fonts/ZY.ttf`, { redirect: "manual" });
+	assert.equal(fontRes.status, 302);
+	assert.equal(
+		fontRes.headers.get("location"),
+		"https://cdn.jsdelivr.net/gh/zziyoo/decadeUI@31182847b16f820ab1cb738feeb0957459e5c99e/ui/assets/fonts/ZY.ttf",
+	);
+
+	// Spine animation asset served locally (no CORS redirect)
+	const spineRes = await fetch(`${baseUrl}/extension/${extEnc}/assets/animation/aar_chupaizhishi.png`, {
+		redirect: "manual",
+	});
+	assert.equal(spineRes.status, 200);
+	assert.match(spineRes.headers.get("content-type") || "", /image\/png/);
+
+	// Hidden manifest blocked from direct static access
+	const manifestRes = await fetch(`${baseUrl}/extension/${extEnc}/.decadeui-manifest.json`);
+	assert.equal(manifestRes.status, 403);
 });
 
 test("WebSocket lobby rejects unknown paths and handles full multiplayer lifecycle", async () => {

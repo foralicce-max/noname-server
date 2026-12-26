@@ -9,10 +9,12 @@
   },
   "scripts": {
     "start": "node src/cli.js",
-    "setup:client": "node scripts/fetch-client.mjs --mode core",
-    "setup:client:full": "node scripts/fetch-client.mjs --mode full",
+    "setup:client": "node scripts/fetch-client.mjs --mode core && node scripts/fetch-decadeui.mjs --mode core",
+    "setup:client:full": "node scripts/fetch-client.mjs --mode full && node scripts/fetch-decadeui.mjs --mode full",
+    "setup:ui": "node scripts/fetch-decadeui.mjs --mode core",
+    "setup:ui:full": "node scripts/fetch-decadeui.mjs --mode full",
     "test": "node --test test/*.test.mjs",
-    "check": "node --check src/cli.js && node --check src/server.js && node --check src/noname-ws.js && node --check src/http-handler.js && node --check scripts/fetch-client.mjs"
+    "check": "node --check src/cli.js && node --check src/server.js && node --check src/noname-ws.js && node --check src/http-handler.js && node --check scripts/fetch-client.mjs && node --check scripts/fetch-decadeui.mjs"
   },
   "dependencies": {
     "ws": "^8.19.0"

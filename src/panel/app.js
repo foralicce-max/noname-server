@@ -18,6 +18,17 @@ const ASSET_MODE_LABELS = {
 	missing: "客户端待安装",
 };
 
+const UI_PRESET_LABELS = {
+	shousha: "默认界面：手杀风格",
+	decade: "默认界面：十周年风格",
+	othersOff: "默认界面：一将成名",
+	onlineUI: "默认界面：Online",
+	babysha: "默认界面：欢乐三国杀",
+	codename: "默认界面：名将杀",
+	threedol: "默认界面：OL3D",
+	classic: "默认界面：原版经典",
+};
+
 const wsProto = location.protocol === "https:" ? "wss:" : "ws:";
 const primaryInput = document.getElementById("ws-url-primary");
 const rootInput = document.getElementById("ws-url-root");
@@ -168,6 +179,7 @@ async function fetchStatus() {
 			servicePill.classList.toggle("pill-warn", !data.clientReady);
 		}
 
+		setText("ui-pill", UI_PRESET_LABELS[data.uiPreset] || "默认界面：原版经典");
 		setText("asset-pill", ASSET_MODE_LABELS[data.assetMode] || "资源状态未知");
 		setText("uptime-pill", formatUptime(data.uptimeSec));
 

@@ -42,6 +42,7 @@ const MIME_TYPES = {
 
 const MUTATING_FS_ROUTES = new Set(["/writeFile", "/removeFile", "/createDir", "/removeDir"]);
 const OPTIONAL_ASSET_DIRS = new Set(["extension", "image", "audio"]);
+const DECADE_UI_EXT_NAME = "十周年UI";
 const CLIENT_BRIDGE_TAG = '<script type="module" src="/_server/client-bridge.js"></script>';
 
 const CLIENT_BRIDGE_SOURCE = `try {
@@ -228,6 +229,77 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 	let cachedVuePath;
 	let vueCheckedForDir = "";
 
+	let cachedDecadeUi;
+	let decadeCheckedForDir = "";
+
+	function getDecadeUiInfo() {
+		const extDir = path.join(config.clientDir, "extension", DECADE_UI_EXT_NAME);
+		const manifestPath = path.join(extDir, ".decadeui-manifest.json");
+		const entryPath = path.join(extDir, "extension.js");
+		let manifestMtime = 0;
+		try {
+			manifestMtime = fs.statSync(manifestPath).mtimeMs;
+		} catch {
+			manifestMtime = 0;
+		}
+		if (
+			decadeCheckedForDir === config.clientDir &&
+			cachedDecadeUi &&
+			cachedDecadeUi.manifestMtime === manifestMtime
+		) {
+			return cachedDecadeUi;
+		}
+
+		const installed = fs.existsSync(entryPath);
+		let version = "1.6.0";
+		let manifest = null;
+		let fileSet = new Set();
+
+		if (manifestMtime > 0) {
+			try {
+				const parsed = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
+				if (parsed && typeof parsed === "object") {
+					manifest = parsed;
+					if (typeof parsed.version === "string" && parsed.version) version = parsed.version;
+					if (Array.isArray(parsed.files)) {
+						fileSet = new Set(parsed.files);
+					}
+				}
+			} catch {
+				manifest = null;
+			}
+		} else if (installed) {
+			try {
+				const infoRaw = fs.readFileSync(path.join(extDir, "info.json"), "utf-8");
+				const info = JSON.parse(infoRaw);
+				if (typeof info.version === "string" && info.version) version = info.version;
+			} catch {
+				// keep fallback version
+			}
+		}
+
+		cachedDecadeUi = { installed, version, manifest, fileSet, manifestMtime };
+		decadeCheckedForDir = config.clientDir;
+		return cachedDecadeUi;
+	}
+
+	function lookupVirtualDecadeEntry(segments) {
+		if (segments.length < 2 || segments[0] !== "extension" || segments[1] !== DECADE_UI_EXT_NAME) {
+			return null;
+		}
+		const info = getDecadeUiInfo();
+		if (!info.manifest) return null;
+		const subPath = segments.slice(2).join("/");
+		const dirs = info.manifest.dirs;
+		if (dirs && typeof dirs === "object" && Object.hasOwn(dirs, subPath)) {
+			return { type: "directory", listing: dirs[subPath] };
+		}
+		if (subPath && info.fileSet.has(subPath)) {
+			return { type: "file" };
+		}
+		return null;
+	}
+
 	function getBundleStatus() {
 		const indexPath = path.join(config.clientDir, "index.html");
 		const clientReady = fs.existsSync(indexPath);
@@ -246,7 +318,15 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 			}
 		}
 
-		return { clientReady, version, assetMode };
+		const decadeInfo = getDecadeUiInfo();
+		let uiPreset = "classic";
+		if (config.defaultUiStyle !== "classic" && decadeInfo.installed) {
+			if (config.defaultUiStyle === "off") uiPreset = "shousha";
+			else if (config.defaultUiStyle === "on") uiPreset = "decade";
+			else uiPreset = config.defaultUiStyle;
+		}
+
+		return { clientReady, version, assetMode, uiPreset };
 	}
 
 	async function getVuePath() {
@@ -259,6 +339,21 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 	}
 
 	function redirectToCdn(res, segments, method) {
+		if (segments.length >= 2 && segments[0] === "extension" && segments[1] === DECADE_UI_EXT_NAME) {
+			if (!config.decadeUiCdnBase || segments.length === 2) {
+				return false;
+			}
+			const encoded = segments.slice(2).map(s => encodeURIComponent(s)).join("/");
+			const location = `${config.decadeUiCdnBase}/${encoded}`;
+			res.writeHead(302, {
+				Location: location,
+				"Cache-Control": "public, max-age=86400",
+				"X-Content-Type-Options": "nosniff",
+			});
+			res.end(method === "HEAD" ? undefined : "");
+			return true;
+		}
+
 		if (!config.assetCdnBase || segments.length === 0 || !isOptionalAssetPath(segments)) {
 			return false;
 		}
@@ -285,6 +380,10 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 				const stat = await fsp.stat(full);
 				return fsSuccess(res, stat.isFile() ? "file" : "directory", method);
 			} catch {
+				const virtualEntry = lookupVirtualDecadeEntry(segments);
+				if (virtualEntry) {
+					return fsSuccess(res, virtualEntry.type, method);
+				}
 				if (segments.length === 1 && segments[0] === "extension") {
 					return fsSuccess(res, "directory", method);
 				}
@@ -299,21 +398,40 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 			const full = resolveInside(config.clientDir, segments);
 			if (!full) return fsFailure(res, 400, "EINVAL: 路径越界", method);
 
+			const virtualEntry = lookupVirtualDecadeEntry(segments);
 			try {
 				const stat = await fsp.stat(full);
 				if (!stat.isDirectory()) return fsFailure(res, 400, "ENOTDIR: 路径不是文件夹", method);
 				const entries = await fsp.readdir(full, { withFileTypes: true });
-				const folders = [];
-				const files = [];
+				const folderSet = new Set();
+				const fileSet = new Set();
 				for (const entry of entries) {
 					if (entry.name.startsWith(".") || entry.name.startsWith("_")) continue;
-					if (entry.isDirectory()) folders.push(entry.name);
-					else files.push(entry.name);
+					if (entry.isDirectory()) folderSet.add(entry.name);
+					else fileSet.add(entry.name);
 				}
+				if (virtualEntry?.type === "directory" && virtualEntry.listing) {
+					for (const name of virtualEntry.listing.folders || []) folderSet.add(name);
+					for (const name of virtualEntry.listing.files || []) fileSet.add(name);
+				}
+				const folders = [...folderSet].sort((a, b) => a.localeCompare(b));
+				const files = [...fileSet].sort((a, b) => a.localeCompare(b));
 				return fsSuccess(res, { folders, files }, method);
 			} catch (err) {
-				if (err && err.code === "ENOENT" && isOptionalAssetPath(segments)) {
-					return fsSuccess(res, { folders: [], files: [] }, method);
+				if (err && err.code === "ENOENT") {
+					if (virtualEntry?.type === "directory" && virtualEntry.listing) {
+						return fsSuccess(
+							res,
+							{
+								folders: [...(virtualEntry.listing.folders || [])],
+								files: [...(virtualEntry.listing.files || [])],
+							},
+							method,
+						);
+					}
+					if (isOptionalAssetPath(segments)) {
+						return fsSuccess(res, { folders: [], files: [] }, method);
+					}
 				}
 				return fsFailure(res, 404, `ENOENT: 目录不存在 (${rawDir})`, method);
 			}
@@ -397,7 +515,7 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 
 		// Health and live lobby status endpoints
 		if (pathname === "/healthz") {
-			const { clientReady, version, assetMode } = getBundleStatus();
+			const { clientReady, version, assetMode, uiPreset } = getBundleStatus();
 			return sendJson(
 				res,
 				200,
@@ -406,6 +524,7 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 					version,
 					clientReady,
 					assetMode,
+					uiPreset,
 					uptimeSec: Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000)),
 				},
 				method,
@@ -413,7 +532,7 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 		}
 
 		if (pathname === "/api/status") {
-			const { clientReady, version, assetMode } = getBundleStatus();
+			const { clientReady, version, assetMode, uiPreset } = getBundleStatus();
 			return sendJson(
 				res,
 				200,
@@ -422,6 +541,7 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 					version,
 					clientReady,
 					assetMode,
+					uiPreset,
 					uptimeSec: Math.max(0, Math.floor((Date.now() - startedAtMs) / 1000)),
 					startedAt,
 					...lobby.getSnapshot(),
@@ -494,6 +614,46 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 			});
 			if (served) return;
 			return sendText(res, 404, "text/plain; charset=utf-8", "service-worker.js not found", method);
+		}
+
+		// Default game/config.json with auto-imported Shousha UI defaults
+		if (pathname === "/game/config.json") {
+			const cfgPath = path.join(config.clientDir, "game", "config.json");
+			try {
+				const raw = await fsp.readFile(cfgPath, "utf-8");
+				const decadeInfo = getDecadeUiInfo();
+				if (config.defaultUiStyle !== "classic" && decadeInfo.installed) {
+					const parsed = JSON.parse(raw);
+					const extensions = Array.isArray(parsed.extensions) ? [...parsed.extensions] : [];
+					if (!extensions.includes(DECADE_UI_EXT_NAME)) {
+						extensions.push(DECADE_UI_EXT_NAME);
+					}
+					Object.assign(parsed, {
+						layout: "nova",
+						card_style: parsed.card_style || "default",
+						extension_auto_import: true,
+						extensions,
+						extension_十周年UI_enable: true,
+						extension_十周年UI_newDecadeStyle: config.defaultUiStyle,
+						extension_十周年UI_chupaizhishi: "shousha",
+						extension_十周年UI_aloneEquip: true,
+						extension_十周年UI_welcomeVersion: decadeInfo.version || "1.6.0",
+					});
+					return sendText(
+						res,
+						200,
+						"application/json; charset=utf-8",
+						JSON.stringify(parsed),
+						method,
+						{ "Cache-Control": "no-cache" },
+					);
+				}
+				return sendText(res, 200, "application/json; charset=utf-8", raw, method, {
+					"Cache-Control": "no-cache",
+				});
+			} catch {
+				return sendText(res, 404, "text/plain; charset=utf-8", "config.json not found", method);
+			}
 		}
 
 		// Read-only Noname filesystem compatibility endpoints

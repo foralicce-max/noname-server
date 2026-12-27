@@ -8,3 +8,10 @@ public/noname/
 coverage/
 *.log
 .DS_Store
+dist/
+android/build/
+android/assets/
+*.apk
+*.idsig
+*.keystore
+*.jks

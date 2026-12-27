@@ -13,6 +13,7 @@
     "setup:client:full": "node scripts/fetch-client.mjs --mode full && node scripts/fetch-decadeui.mjs --mode full",
     "setup:ui": "node scripts/fetch-decadeui.mjs --mode core",
     "setup:ui:full": "node scripts/fetch-decadeui.mjs --mode full",
+    "build:android": "bash scripts/build-android.sh",
     "test": "node --test test/*.test.mjs",
     "check": "node --check src/cli.js && node --check src/server.js && node --check src/noname-ws.js && node --check src/http-handler.js && node --check scripts/fetch-client.mjs && node --check scripts/fetch-decadeui.mjs"
   },

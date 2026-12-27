@@ -3,6 +3,8 @@
 .env*
 .firebaserc
 deploy/
+android/
+dist/
 test/
 scripts/
 README.md

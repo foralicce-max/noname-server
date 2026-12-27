@@ -8,6 +8,7 @@ dist/
 test/
 scripts/
 README.md
+AGENT.md
 node_modules/.cache/
 .cache/
 .turbo/

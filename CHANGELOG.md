@@ -54,6 +54,10 @@
 
 ## 网页版与联机服务端（`noname-server`）
 
+- **`chore(web)`**（2026-12-27，修订 `noname-server-00015-976`）— **移除网页端 `千幻聆音`（减重 105 MB / 1,161 个文件）**：
+  - 删除 `public/noname/extension/千幻聆音/`，从 `src/http-handler.js` 移除 `千幻聆音` 自动启用、`qhly/` 路径别名与 CDN 屏蔽逻辑，并将 `package.json` 的 `setup:web` / `setup:web:full` 改为默认不安装 `千幻聆音`（未改动 Android 工程）。
+  - 线上验证：`/getFileList?dir=extension` 与 `/game/config.json` 仅保留 `["十周年UI"]`，部署耗时明显缩短。
+  - [test/server.test.mjs](test/server.test.mjs) 移除对应 `QHLY` 用例（**7/7 通过**）。
 - **`fix(web)`**（2026-12-27，修订 `noname-server-00014-sml`）— **修复 `decadeUI` `loader.js` 禁用缓存与偶发 `spine.js` 加载失败报错**：
   - 根因：`extension/十周年UI/src/core/loader.js` 动态加载每个脚本/样式都拼接 `&t=${Date.now()}`，导致每次刷新都强制绕过浏览器缓存重下 `spine.js`（`387 KB`）/ `laya.core.min.js` 等文件，且 `script.onerror` 无重试，跨境网络偶发抖动即弹出 `Failed to load script: extension/十周年UI/src/libs/spine.js`。
   - 修复：在 `src/http-handler.js` 中拦截并修补 `loader.js`，移除 `&t=${Date.now()}`（保留 `?v=${version}` 命中浏览器缓存），并在 `createScriptElement` 中增加最多 **2 次自动重试**（退避 `300ms` / `600ms`）。

@@ -51,7 +51,6 @@ const MIME_TYPES = {
 const MUTATING_FS_ROUTES = new Set(["/writeFile", "/removeFile", "/createDir", "/removeDir"]);
 const OPTIONAL_ASSET_DIRS = new Set(["extension", "image", "audio"]);
 const DECADE_UI_EXT_NAME = "十周年UI";
-const QHLY_NAME = "千幻聆音";
 const CLIENT_BRIDGE_TAG = '<script type="module" src="/_server/client-bridge.js"></script>';
 
 const CLIENT_BRIDGE_SOURCE = `try {
@@ -303,12 +302,6 @@ function parseSafeSegments(rawPath, { allowPnpm = true } = {}) {
 			if (!isAllowedPnpm) return null;
 		}
 		clean.push(seg);
-	}
-	// decadeUI prefixes Spine names with its own animation directory. Resolve
-	// the web adapter's alias only after normal path validation, including FS reads.
-	if (clean.length === 6 && clean[0] === "extension" && clean[1] === DECADE_UI_EXT_NAME &&
-		clean[2] === "assets" && clean[3] === "animation" && clean[4] === "qhly") {
-		return ["extension", QHLY_NAME, "assets", clean[5]];
 	}
 	return clean;
 }
@@ -612,8 +605,6 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 	}
 
 	function redirectToCdn(res, segments, method) {
-		// Custom skins and voices are local. Never request them from the game CDN.
-		if (segments[0] === "extension" && segments[1] === QHLY_NAME) return false;
 		if (segments.length >= 2 && segments[0] === "extension" && segments[1] === DECADE_UI_EXT_NAME) {
 			if (!config.decadeUiCdnBase || segments.length === 2) {
 				return false;
@@ -904,37 +895,27 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 				const raw = await fsp.readFile(cfgPath, "utf-8");
 				const decadeInfo = getDecadeUiInfo();
 				const useDecade = config.defaultUiStyle !== "classic" && decadeInfo.installed;
-				const qhlyDir = path.join(config.clientDir, "extension", QHLY_NAME);
-				const useQhly = ["extension.js", "info.json", ".web-version"].every(file => fs.existsSync(path.join(qhlyDir, file)));
-				if (!useDecade && !useQhly) {
+				if (!useDecade) {
 					return sendText(res, 200, "application/json; charset=utf-8", raw, method, { "Cache-Control": "no-cache" });
 				}
 				const parsed = JSON.parse(raw);
 				const extensions = Array.isArray(parsed.extensions) ? [...parsed.extensions] : [];
-				if (useDecade) {
-					if (!extensions.includes(DECADE_UI_EXT_NAME)) {
-						extensions.push(DECADE_UI_EXT_NAME);
-					}
-					Object.assign(parsed, {
-						layout: "nova",
-						card_style: parsed.card_style || "default",
-						image_background:
-							parsed.image_background && parsed.image_background !== "default"
-								? parsed.image_background
-								: "ol_bg",
-						extension_十周年UI_enable: true,
-						extension_十周年UI_newDecadeStyle: config.defaultUiStyle,
-						extension_十周年UI_chupaizhishi: "shousha",
-						extension_十周年UI_aloneEquip: true,
-						extension_十周年UI_welcomeVersion: decadeInfo.version || "1.6.0",
-					});
+				if (!extensions.includes(DECADE_UI_EXT_NAME)) {
+					extensions.push(DECADE_UI_EXT_NAME);
 				}
-				if (useQhly) {
-					if (!extensions.includes(QHLY_NAME)) extensions.push(QHLY_NAME);
-					parsed.extension_千幻聆音_enable = true;
-					parsed.qhly_skinButton ??= true;
-					parsed.extension_千幻聆音_qhly_skinButton ??= parsed.qhly_skinButton;
-				}
+				Object.assign(parsed, {
+					layout: "nova",
+					card_style: parsed.card_style || "default",
+					image_background:
+						parsed.image_background && parsed.image_background !== "default"
+							? parsed.image_background
+							: "ol_bg",
+					extension_十周年UI_enable: true,
+					extension_十周年UI_newDecadeStyle: config.defaultUiStyle,
+					extension_十周年UI_chupaizhishi: "shousha",
+					extension_十周年UI_aloneEquip: true,
+					extension_十周年UI_welcomeVersion: decadeInfo.version || "1.6.0",
+				});
 				parsed.extension_auto_import = true;
 				parsed.extensions = extensions;
 				return sendText(res, 200, "application/json; charset=utf-8", JSON.stringify(parsed), method, {

@@ -106,8 +106,13 @@ for folder, sz in [("mipmap-mdpi", 48), ("mipmap-hdpi", 72), ("mipmap-xhdpi", 96
     write_png(os.path.join(res_dir, folder, "ic_launcher.png"), sz)
 PY
 
-echo "==> 复制无名杀核心包与手杀 UI 资源到 APK assets..."
-cp -a "${ROOT_DIR}/public/noname/." "${ASSETS_WWW}/"
+echo "==> 准备无名杀资源与手杀 UI 到 APK assets..."
+if [[ "${ANDROID_MOVE_ASSETS:-0}" == "1" ]]; then
+  rm -rf "${ASSETS_WWW}"
+  mv "${ROOT_DIR}/public/noname" "${ASSETS_WWW}"
+else
+  cp -a "${ROOT_DIR}/public/noname/." "${ASSETS_WWW}/"
+fi
 
 # Rename dotfiles/dotdirs so aapt2 never silently drops them
 if [[ -d "${ASSETS_WWW}/node_modules/.pnpm" ]]; then
@@ -169,6 +174,10 @@ PY
 
 echo "==> 对齐 APK (zipalign)..."
 "${BUILD_TOOLS}/zipalign" -f -p 4 "${BUILD_DIR}/unsigned.apk" "${BUILD_DIR}/aligned.apk"
+rm -f "${BUILD_DIR}/unsigned.apk"
+if [[ "${ANDROID_MOVE_ASSETS:-0}" == "1" ]]; then
+  rm -rf "${BUILD_DIR}/assets"
+fi
 
 if [[ ! -f "${KEYSTORE}" ]]; then
   echo "==> 生成本地签名密钥..."

@@ -2,6 +2,15 @@ name: Build & Release Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "资源打包模式 (full = 全量离线贴图与音频，core = 精简版)"
+        required: false
+        default: "full"
+        type: choice
+        options:
+          - full
+          - core
   push:
     tags:
       - "v*"
@@ -34,21 +43,40 @@ jobs:
           yes | "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Fetch Noname core client and Shousha UI (decadeUI)
-        run: npm run setup:client
+      - name: Fetch Noname client and Shousha UI (decadeUI)
+        env:
+          BUILD_MODE: ${{ github.event.inputs.mode || 'full' }}
+        run: |
+          echo "打包模式: ${BUILD_MODE}"
+          if [[ "${BUILD_MODE}" == "full" ]]; then
+            npm run setup:client:full
+          else
+            npm run setup:client
+          fi
+          df -h
 
       - name: Build & sign Android APK
-        run: bash scripts/build-android.sh
+        run: |
+          ANDROID_MOVE_ASSETS=1 bash scripts/build-android.sh
+          rm -rf android/build
 
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          BUILD_MODE: ${{ github.event.inputs.mode || 'full' }}
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
-            TAG="v1.11.7-shousha.4"
+            TAG="v1.11.7-shousha.5"
+          fi
+          if [[ "${BUILD_MODE}" == "full" ]]; then
+            TITLE="无名杀 · 手杀版 ${TAG} (Android 全量离线版)"
+            NOTES="全量离线包：完整内置无名杀 v1.11.7 所有武将立绘、卡牌贴图、背景图、语音音效、手杀 UI (zziyoo/decadeUI) 皮肤/字体/骨骼动画；进程内加载（无 TCP 端口，不会无法连接），断网开箱即玩单机，联网可直连联机大厅。"
+          else
+            TITLE="无名杀 · 手杀版 ${TAG} (Android 精简版)"
+            NOTES="精简版：内置无名杀 v1.11.7 核心引擎、6 张默认背景图与手杀 UI 骨骼动画，其余资源首次联网自动代理缓存到本地。"
           fi
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
-            --title "无名杀 · 手杀版 ${TAG} (Android 独立离线版)" \
-            --notes "内置无名杀 v1.11.7 核心包、6 张本地默认背景图、zziyoo/decadeUI（手杀 UI + 骨骼动画）与联机/背景/氛围动效补丁。"
+            --title "$TITLE" \
+            --notes "$NOTES"
           gh release upload "$TAG" dist/noname-shousha-v1.11.7.apk --clobber

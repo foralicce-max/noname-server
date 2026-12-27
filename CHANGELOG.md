@@ -1,0 +1,43 @@
+# 更新日志（CHANGELOG）
+
+> 本项目遵循「**每次发布新版本都必须同步记录在本文件中**」的原则。
+> Android 离线版 APK 发布地址：[GitHub Releases](https://github.com/foralicce-max/noname-server/releases)
+
+---
+
+## Android 离线版（`com.noname.shousha`）
+
+### `v1.11.7-shousha.5`（`versionCode 11111`）— 2026-12-27
+- **全量离线资源打包（`full` 模式）**：GitHub Actions 默认改为执行 `npm run setup:client:full`，将官方 `libnoname/noname` `v1.11.7` 全量武将立绘、卡牌贴图、背景图、语音音效与 `zziyoo/decadeUI` 全量皮肤、字体、骨骼动画完整打包进 APK，**首次断网安装打开即拥有完整贴图与音效，无需等待 CDN 下载**。
+- **构建脚本大包优化**：[scripts/build-android.sh](scripts/build-android.sh) 支持 `ANDROID_MOVE_ASSETS=1`，在 `zipalign` 后自动清理 `unsigned.apk` 与临时 `assets/` 目录，大幅降低 CI 峰值磁盘占用。
+- **Workflow 灵活模式**：[.github/workflows/build-android.yml](.github/workflows/build-android.yml) 新增 `workflow_dispatch` 参数 `mode`（默认 `full`，可选 `core` 精简版）。
+- **版本记录规范**：新增本 `CHANGELOG.md`，并在 `AGENT.md` 中写入长期约定。
+
+### `v1.11.7-shousha.4`（`versionCode 11110`）— 2026-12-27（`ba62a07`）
+- **修复 `shouldInterceptRequest` 下贴图全部丢失**：Android WebView 不会自动跟随 `shouldInterceptRequest` 返回的 `302` 重定向。将 `redirectToCdn` 升级为 `proxyCdnWithCache`，在 [LocalAssetServer.java](android/app/src/main/java/com/noname/shousha/LocalAssetServer.java) 内通过 `HttpURLConnection` 代理拉取 jsDelivr CDN 资源并返回同源 `200 OK` `WebResourceResponse`。
+- **新增持久化离线磁盘缓存**：以 SHA-256 为键原子缓存至应用 `getCacheDir()/cdn_cache/`（单文件上限 `12 MB`），首次联网加载过的贴图/字体/音频之后断网可直接读取。
+
+### `v1.11.7-shousha.3`（`versionCode 11109`）— 2026-12-27（`b5e706a`）
+- **根治打开 App 显示「无法连接 / 无法打开网页」**：彻底移除脆弱的本地 TCP `ServerSocket`（`http://127.0.0.1:28080/`），改为通过 `WebViewClient.shouldInterceptRequest()` 在进程内直接流式返回虚拟源 `https://noname.local/` 的资源与只读 FS API。
+- **增强错误诊断**：[MainActivity.java](android/app/src/main/java/com/noname/shousha/MainActivity.java) 新增主框架 `onReceivedError` 弹窗（带「复制错误」按钮），便于真机反馈定位。
+- 同步补齐 Android 端 `client-bridge.js` 动态背景的云雾漂移层。
+
+### `v1.11.7-shousha.2`（`versionCode 11108`）— 2026-12-27（`3f307fc`）
+- 修复 Android 14/15/16（小米/红米 HyperOS）启动闪退：调整 `WindowInsetsController` 调用时机到 `setContentView()` 之后并增加异常保护。
+- 将 `LocalAssetServer` 初始化移至后台线程，增加带「复制错误」按钮的启动异常兜底弹窗。
+
+### `v1.11.7-shousha`（`versionCode 11107`）— 2026-12-27（`cdc4013` / `70cb97c`）
+- 首个独立离线版 Android APK，内置 `libnoname/noname` `v1.11.7` 核心包、`zziyoo/decadeUI` 手杀 UI 及联机地址桥接。
+- 新增 GitHub Actions 自动构建并发布 Release 工作流。
+
+---
+
+## 网页版与联机服务端（`noname-server`）
+
+- **`a40a4f5`** — 新增 `AGENT.md` 开发交接与项目记忆文档。
+- **`45c8590`** — 升级 `/_server/client-bridge.js` 动态氛围背景（呼吸金光、流动云雾、上升流金星火、飘落暖色花瓣），并在 `layout.css` 补丁中锁定 `#noname-ambient-canvas` 定位。
+- **`fc94747`** — 修复联机大厅点击「创建房间」后 `#arena.decadeUI > .dialog.prompt` 透明空容器遮挡按钮点击的问题，提升 `.menu-container.centermenu` `z-index: 12`。
+- **`4f2c427`** — `scripts/fetch-client.mjs` 增加缓存 6 张官方默认背景图到本地（约 `2.7 MB`），并初次加入轻量动态微粒画布。
+- **`b33dac5`** — 拦截 `decadeUI` `layout.css` 将 `background: rgb(60, 60, 60);` 改写为 `background-color:`，保留背景图显示；`/game/config.json` 补全 `image_background: "ol_bg"`。
+- **`fde8028`** — 集成 `zziyoo/decadeUI`（手杀风格）作为网页版默认 UI，支持清单索引合并与 CDN 分流，`/game/config.json` 自动注入 `layout: "nova"`、`card_style: "default"`。
+- **`bb747d0`** — 初始版本：官方协议 WebSocket 联机大厅（`src/noname-ws.js`）、网页端只读兼容层（`src/http-handler.js`）、`/panel` 状态面板、Docker/Caddy/Nginx 自部署套件、端到端测试及 Cloud Run 首次上线。

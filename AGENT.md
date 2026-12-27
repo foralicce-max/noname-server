@@ -14,6 +14,7 @@
   - Git 仓库保持轻量，**不提交** `node_modules/`、`public/noname/`、`dist/`、`android/build/`、`*.apk`、`*.keystore`、`.firebaserc`、`.env*`。
   - 每次新环境拉取后运行 `npm install && npm run setup:client` 即可还原运行环境。
   - 修改服务端逻辑后必须保持 `npm run check && npm test` 全部通过。
+  - **版本更新记录约定（必须遵守）**：每次发布新版本或合入重要功能/修复，都**必须同步更新**仓库根目录的 `CHANGELOG.md` 以及本文档（`AGENT.md`）的第 5.3 / 第 7 节。
 
 ---
 
@@ -122,7 +123,7 @@ noname-server/
 - 安卓 / iOS / PC 原版客户端各自控制本地 UI，但可与本网页版 **100% 互通联机**。
 
 ### 5.3 Android 离线 APK 打包踩坑点
-- **包名与版本**：`com.noname.shousha`，当前 `versionCode="11110"`、`versionName="1.11.7-shousha.4"`（`minSdk 24`，`targetSdk 35`，`sensorLandscape`）。
+- **包名与版本**：`com.noname.shousha`，当前 `versionCode="11111"`、`versionName="1.11.7-shousha.5"`（`minSdk 24`，`targetSdk 35`，`sensorLandscape`，Actions 默认打包 `full` 全量离线资源）。
 - **`aapt2` 会静默跳过以 `.` 开头的文件/目录**：`scripts/build-android.sh` 在拷贝到 `assets/www/` 时必须重命名：
   - `node_modules/.pnpm` → `node_modules/_pnpm`
   - `.decadeui-manifest.json` → `decadeui-manifest.json`
@@ -167,11 +168,19 @@ gh workflow run build-android.yml --repo foralicce-max/noname-server --ref main
 
 ## 7. 更新历史（按时间倒序）
 
-### GitHub Releases（Android 离线版）
-- **`v1.11.7-shousha.2`**（Latest，`2026-12-27`）：修复 Android 14/15/16（红米 Note 17 Pro / HyperOS）启动闪退，将 `LocalAssetServer` 移至后台线程，增加带「复制错误」按钮的启动异常兜底弹窗。
+### GitHub Releases（Android 离线版，完整记录见 [CHANGELOG.md](CHANGELOG.md)）
+- **`v1.11.7-shousha.5`**（Latest，`2026-12-27`）：改为默认 `full` 全量离线资源模式，完整内置无名杀 `v1.11.7` 全部武将立绘、卡牌贴图、背景图、语音音效与手杀 UI 皮肤/字体/骨骼动画；首次断网打开即带完整贴图与音效；新增 `CHANGELOG.md` 统一记录版本更新。
+- **`v1.11.7-shousha.4`**（`2026-12-27`）：修复 `shouldInterceptRequest` 不跟随 `302` 重定向导致贴图全部丢失的问题，改为 `proxyCdnWithCache` 代理拉取并原子缓存至本地磁盘（首次联网加载后永久离线可用）。
+- **`v1.11.7-shousha.3`**（`2026-12-27`）：彻底移除 TCP `ServerSocket`，改用进程内 `WebViewClient.shouldInterceptRequest()`（虚拟源 `https://noname.local/`），根治启动显示「无法连接」。
+- **`v1.11.7-shousha.2`**（`2026-12-27`）：修复 Android 14/15/16（红米 Note 17 Pro / HyperOS）启动闪退，将 `LocalAssetServer` 移至后台线程，增加带「复制错误」按钮的启动异常兜底弹窗。
 - **`v1.11.7-shousha`**（`2026-12-27`）：首个独立离线版 APK（约 56 MB，1,648 个资源文件，v2/v3 签名）。
 
 ### Git 提交历史
+- `ba62a07` — `fix(android): proxy and cache CDN assets as 200 OK instead of 302 in shouldInterceptRequest`
+  - 将 `redirectToCdn` 升级为 `proxyCdnWithCache`（`HttpURLConnection` + SHA-256 本地缓存目录），解决贴图缺失。
+- `b5e706a` — `fix(android): serve offline assets in-process via shouldInterceptRequest to fix connection refused`
+  - 移除 `ServerSocket`，改用进程内拦截加载虚拟源 `https://noname.local/`，新增主框架 `onReceivedError` 弹窗。
+- `a40a4f5` — `docs: add AGENT.md handoff and update history`
 - `3f307fc` — `fix(android): prevent launch crash on Android 14/15/16 HyperOS and add visible crash dialog`
   - 修复 `MainActivity.java` 窗口初始化顺序与主线程绑定端口问题，`LocalAssetServer.java` 改用 `getLoopbackAddress()`，`versionCode` 升至 `11108` / `v1.11.7-shousha.2`，同步更新 Actions Release tag。
 - `70cb97c` — `ci: add GitHub Actions workflow to build and release Android APK`

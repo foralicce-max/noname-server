@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 import WebSocket from "ws";
@@ -191,7 +192,9 @@ test("read-only FS endpoints, write rejection, path traversal guard, and CDN red
 
 	const extList = await (await fetch(`${baseUrl}/getFileList?dir=extension`)).json();
 	assert.equal(extList.success, true);
-	assert.deepEqual(extList.data, { folders: ["十周年UI"], files: [] });
+	const folders = ["十周年UI"];
+	if (fs.existsSync(path.join(app.config.clientDir, "extension/千幻聆音"))) folders.push("千幻聆音");
+	assert.deepEqual(extList.data, { folders: folders.sort((a, b) => a.localeCompare(b)), files: [] });
 
 	const readText = await (await fetch(`${baseUrl}/readFileAsText?fileName=game/build-info.json`)).json();
 	assert.equal(readText.success, true);
@@ -449,4 +452,52 @@ test("WebSocket lobby rejects unknown paths and handles full multiplayer lifecyc
 	const finalStatus = await (await fetch(`${baseUrl}/api/status`)).json();
 	assert.equal(finalStatus.onlineCount, 0);
 	assert.equal(finalStatus.roomCount, 0);
+});
+
+test("QHLY web installation is detected separately from decadeUI and respects read-only paths", async t => {
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "qhly-test-"));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	const extension = path.join(dir, "extension", "千幻聆音");
+	fs.mkdirSync(path.join(extension, "assets"), { recursive: true });
+	fs.mkdirSync(path.join(dir, "game"));
+	fs.writeFileSync(path.join(dir, "game", "config.json"), '{"extensions":["other"]}');
+	fs.writeFileSync(path.join(extension, "info.json"), '{"name":"千幻聆音"}');
+	fs.writeFileSync(path.join(extension, "extension.js"), "// entry");
+	fs.writeFileSync(path.join(extension, "assets", "huanfu.skel"), "animation");
+
+	const server = createAppServer({ host: "127.0.0.1", port: 0, clientDir: dir, defaultUiStyle: "classic" });
+	const addr = await server.start();
+	t.after(() => server.stop());
+	const url = `http://127.0.0.1:${addr.port}`;
+	const config = async () => (await fetch(url + "/game/config.json")).json();
+	assert.deepEqual((await config()).extensions, ["other"]);
+	fs.writeFileSync(path.join(extension, ".web-version"), "test");
+	const cfg = await config();
+	assert.deepEqual(cfg.extensions, ["other", "千幻聆音"]);
+	assert.equal(cfg.extension_千幻聆音_enable, true);
+	assert.equal(cfg.qhly_skinButton, true);
+	assert.equal(cfg.layout, undefined);
+	const asset = "extension/十周年UI/assets/animation/qhly/huanfu.skel";
+	assert.equal(await (await fetch(url + "/" + asset)).text(), "animation");
+	assert.equal((await (await fetch(url + "/checkFile?fileName=" + encodeURIComponent(asset))).json()).data, "file");
+	const missing = await fetch(url + "/extension/千幻聆音/sanguoaudio/test.mp3", { redirect: "manual" });
+	assert.equal(missing.status, 404);
+	assert.equal(missing.headers.get("location"), null);
+});
+
+test("installed QHLY entry, web adapter and skin effects are served", {
+	skip: !fs.existsSync(path.resolve(process.env.NONAME_CLIENT_DIR || "public/noname", "extension/千幻聆音/.web-version"))
+		&& "run npm run setup:qhly for web integration",
+}, async () => {
+	const cfg = await (await fetch(baseUrl + "/game/config.json")).json();
+	assert.deepEqual(cfg.extensions.filter(name => ["十周年UI", "千幻聆音"].includes(name)), ["十周年UI", "千幻聆音"]);
+	const root = baseUrl + "/extension/千幻聆音/";
+	const info = await (await fetch(root + "info.json")).json();
+	assert.equal(info.version, "4.16.1.10");
+	const content = await (await fetch(root + "extension/content.js")).text();
+	assert.match(content, /\/checkFile\?fileName=/);
+	assert.doesNotMatch(content, /useSkill = new Function/);
+	for (const file of ["extension.js", "extension.css", "skinEdit.js", "skinShare.js", "assets/huanfu.skel", "audio/qhly_voc_press.mp3"]) {
+		assert.equal((await fetch(root + file, { method: "HEAD", redirect: "manual" })).status, 200, file);
+	}
 });

@@ -14,9 +14,10 @@ RUN apk add --no-cache unzip
 COPY package.json ./
 RUN npm install --omit=dev
 
-COPY scripts/fetch-client.mjs scripts/fetch-decadeui.mjs ./scripts/
+COPY scripts/fetch-client.mjs scripts/fetch-decadeui.mjs scripts/extract-zip.mjs scripts/fetch-qhly.mjs ./scripts/
 RUN node scripts/fetch-client.mjs --mode "${CLIENT_MODE}" --version "${NONAME_VERSION}" \
  && if [ "${DEFAULT_UI_STYLE}" != "classic" ]; then node scripts/fetch-decadeui.mjs --mode "${CLIENT_MODE}" --ref "${DECADE_UI_REF}"; fi
+RUN node scripts/fetch-qhly.mjs
 
 FROM node:22-alpine AS runtime
 

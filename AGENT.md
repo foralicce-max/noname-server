@@ -12,7 +12,7 @@
 - **定位**：无名杀（`libnoname/noname` `v1.11.7`，GPL-3.0）网页版客户端 + 官方协议 WebSocket 联机大厅 + 默认**手杀（移动版）UI**（`zziyoo/decadeUI`，GPL-3.0）+ 独立离线 **Android APK** 一体化方案。
 - **核心原则**：
   - Git 仓库保持轻量，**不提交** `node_modules/`、`public/noname/`、`dist/`、`android/build/`、`*.apk`、`*.keystore`、`.firebaserc`、`.env*`。
-  - 每次新环境拉取后运行 `npm install && npm run setup:client` 即可还原运行环境。
+  - 每次新环境拉取后运行 `npm install && npm run setup:web` 即可还原运行环境。
   - 修改服务端逻辑后必须保持 `npm run check && npm test` 全部通过。
   - **版本更新记录约定（必须遵守）**：每次发布新版本或合入重要功能/修复，都**必须同步更新**仓库根目录的 `CHANGELOG.md` 以及本文档（`AGENT.md`）的第 5.3 / 第 7 节。
 
@@ -33,7 +33,7 @@
   - 仓库根目录**不要**放 `Dockerfile`（Docker/Caddy/Nginx 自部署文件统一放在 `deploy/`，并由 `.gcloudignore` 排除）。
   - 不要执行 `gcloud services enable` 或 `gcloud builds submit`。
   - `.gcloudignore` 中的 `dist/` **必须**写成根锚点 `/dist/`，否则会递归过滤 `public/noname/node_modules/.pnpm/*/node_modules/*/dist/`（如 `vue`、`dedent`、`pinyin-pro`、`codemirror`），导致网页版白屏 404。
-  - 部署前确保已执行 `npm install`（或 `bun install`）与 `npm run setup:client`（`.gcloudignore` 会保留 `node_modules/` 与 `public/noname/`，排除 `android/`、`desktop/`、`/dist/`、`deploy/`、`test/`、`scripts/`、`README.md`、`CHANGELOG.md`、`AGENT.md`）。
+  - 部署前确保已执行 `npm install`（或 `bun install`）与 `npm run setup:web`（已有游戏可单独运行 `npm run setup:qhly`）（`.gcloudignore` 会保留 `node_modules/` 与 `public/noname/`，排除 `android/`、`desktop/`、`/dist/`、`deploy/`、`test/`、`scripts/`、`README.md`、`CHANGELOG.md`、`AGENT.md`）。
   - 必须使用以下核心参数：
     ```bash
     CLOUDSDK_CORE_INTERACTIVE_UX_STYLE=OFF gcloud alpha run deploy noname-server \
@@ -128,6 +128,8 @@ noname-server/
 - 安卓 / iOS / PC 原版客户端各自控制本地 UI，但可与本网页版 **100% 互通联机**。
 
 ### 5.3 Android 离线 APK 打包踩坑点
+
+- 千幻聆音适配针对网页只读接口。原生端使用原有 `setup:client` 系列任务，在干净客户端目录打包，避免带入网页适配版。
 - **包名与版本**：`com.noname.shousha`，当前 `versionCode="11112"`、`versionName="1.11.7-shousha.6"`（`minSdk 24`，`targetSdk 35`，`sensorLandscape`，Actions 默认打包 `full` 全量离线资源）。
 - **`aapt2` 会静默跳过以 `.` 开头的文件/目录**：`scripts/build-android.sh` 在拷贝到 `assets/www/` 时必须重命名：
   - `node_modules/.pnpm` → `node_modules/_pnpm`
@@ -172,6 +174,8 @@ gh workflow run build-android.yml --repo foralicce-max/noname-server --ref main
 ---
 
 ## 7. 更新历史（按时间倒序）
+
+- 网页版（待部署）接入千幻聆音 4.16.1.10，安装器位于 `scripts/fetch-qhly.mjs`。保留 Cloud Run 根锚点 `/dist/`。
 
 ### GitHub Releases（Android 离线版，完整记录见 [CHANGELOG.md](CHANGELOG.md)）
 - **`v1.11.7-shousha.6`**（Latest，`2026-12-27`）：修复网页版与安卓版 `十周年UI` 联机房间列表点不进去的 bug（`#arena.decadeUI > .dialog.prompt` 仅针对 `:not(.fullheight)` 生效，显式放行 `.dialog.fullwidth.fullheight.fixed.noupdate` 及其内部 `.pointerdiv` 房间条目点击，并将 `.menu-container.centermenu` `z-index` 提至 `14`）。

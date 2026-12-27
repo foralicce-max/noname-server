@@ -29,13 +29,13 @@
 # 1. 安装依赖（仅依赖 ws）
 npm install
 
-# 2. 下载官方无名杀核心包与手杀 UI 扩展（约 39 MiB 核心 + 精简 UI）
-npm run setup:client
+# 2. 首次安装网页版（核心 + 手杀 UI + 千幻聆音）
+npm run setup:web
 # 单独更新/安装手杀 UI 扩展：
 # npm run setup:ui        （精简核心 + 在线图音）
 # npm run setup:ui:full   （完整扩展资源本地化）
 # 若需要全量离线包：
-# npm run setup:client:full
+# npm run setup:web:full
 
 # 3. 启动服务
 npm start
@@ -45,6 +45,15 @@ npm start
 - 网页版无名杀：`http://localhost:8080/`
 - 状态与连接指引：`http://localhost:8080/panel`
 - 联机地址：`ws://localhost:8080/ws`
+
+## 网页版千幻聆音
+
+已安装客户端的服务器只需运行 `npm run setup:qhly`，不必重新下载游戏。Docker 镜像构建时会安装扩展。使用预装包直接运行 `npm start` 即可。全新安装用 `setup:web` 或 `setup:web:full`，两者都会重建客户端目录，操作前请备份自定义资源。原有 `setup:client` 和 `setup:client:full` 保持不含千幻，供原生端工作流使用。
+
+- 新访客默认启用，局内点击武将头像上的换肤按钮。已有浏览器配置优先，必要时在「选项 → 扩展 → 千幻聆音」开启扩展及「头像显示换肤按钮」后重启。首次启用时扩展会备份原生皮肤设置并接管换肤。
+- 使用 [dragonJadeRan/qianhuan_mine 4.16.1.10](https://github.com/dragonJadeRan/qianhuan_mine/tree/e38e0e63fd6fa301dccdd073f307c7771c3a5a3c)（GPL-3.0），下载约 99 MiB，按 SHA-256 校验。也可通过 `QHLY_ZIP` 指定相同的本地压缩包。安装器保留上游 LICENSE，保留引擎原生异步 useSkill，用网页只读接口查找资源，并适配十周年 UI 特效路径。
+- 上游不含整套武将皮肤和配音。将有授权的皮肤放在 `public/noname/extension/千幻聆音/sanguoskin/<武将ID>/<皮肤名>.jpg`，配音放在 `sanguoaudio/<武将ID>/<皮肤名>/`。缺少素材时显示原画。网页端不支持写入服务器文件，个人选择保存在浏览器。
+- Cloud Run 上传时保留整个 `public/noname/extension/千幻聆音/`（含 `.web-version`）以及游戏依赖下的各级 `dist/`。通过 `/game/config.json` 和 `/extension/千幻聆音/info.json` 可核对启用状态和版本。
 
 ## Docker / Docker Compose 自部署
 

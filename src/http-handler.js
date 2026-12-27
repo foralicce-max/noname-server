@@ -43,6 +43,7 @@ const MIME_TYPES = {
 const MUTATING_FS_ROUTES = new Set(["/writeFile", "/removeFile", "/createDir", "/removeDir"]);
 const OPTIONAL_ASSET_DIRS = new Set(["extension", "image", "audio"]);
 const DECADE_UI_EXT_NAME = "十周年UI";
+const QHLY_NAME = "千幻聆音";
 const CLIENT_BRIDGE_TAG = '<script type="module" src="/_server/client-bridge.js"></script>';
 
 const CLIENT_BRIDGE_SOURCE = `try {
@@ -199,8 +200,10 @@ try {
 			});
 			rafId = requestAnimationFrame(tick);
 		};
-		if (document.readyState === "loading") {
-			document.addEventListener("DOMContentLoaded", mountAmbient, { once: true });
+		// Keep full-screen drawing off the main thread's extension startup path.
+		const { lib } = await import("noname");
+		if (Array.isArray(lib.arenaReady)) {
+			lib.arenaReady.push(() => setTimeout(mountAmbient, 0));
 		} else {
 			mountAmbient();
 		}
@@ -257,6 +260,12 @@ function parseSafeSegments(rawPath, { allowPnpm = true } = {}) {
 			if (!isAllowedPnpm) return null;
 		}
 		clean.push(seg);
+	}
+	// decadeUI prefixes Spine names with its own animation directory. Resolve
+	// the web adapter's alias only after normal path validation, including FS reads.
+	if (clean.length === 6 && clean[0] === "extension" && clean[1] === DECADE_UI_EXT_NAME &&
+		clean[2] === "assets" && clean[3] === "animation" && clean[4] === "qhly") {
+		return ["extension", QHLY_NAME, "assets", clean[5]];
 	}
 	return clean;
 }
@@ -492,6 +501,8 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 	}
 
 	function redirectToCdn(res, segments, method) {
+		// Custom skins and voices are local. Never request them from the game CDN.
+		if (segments[0] === "extension" && segments[1] === QHLY_NAME) return false;
 		if (segments.length >= 2 && segments[0] === "extension" && segments[1] === DECADE_UI_EXT_NAME) {
 			if (!config.decadeUiCdnBase || segments.length === 2) {
 				return false;
@@ -781,9 +792,15 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 			try {
 				const raw = await fsp.readFile(cfgPath, "utf-8");
 				const decadeInfo = getDecadeUiInfo();
-				if (config.defaultUiStyle !== "classic" && decadeInfo.installed) {
-					const parsed = JSON.parse(raw);
-					const extensions = Array.isArray(parsed.extensions) ? [...parsed.extensions] : [];
+				const useDecade = config.defaultUiStyle !== "classic" && decadeInfo.installed;
+				const qhlyDir = path.join(config.clientDir, "extension", QHLY_NAME);
+				const useQhly = ["extension.js", "info.json", ".web-version"].every(file => fs.existsSync(path.join(qhlyDir, file)));
+				if (!useDecade && !useQhly) {
+					return sendText(res, 200, "application/json; charset=utf-8", raw, method, { "Cache-Control": "no-cache" });
+				}
+				const parsed = JSON.parse(raw);
+				const extensions = Array.isArray(parsed.extensions) ? [...parsed.extensions] : [];
+				if (useDecade) {
 					if (!extensions.includes(DECADE_UI_EXT_NAME)) {
 						extensions.push(DECADE_UI_EXT_NAME);
 					}
@@ -794,24 +811,22 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 							parsed.image_background && parsed.image_background !== "default"
 								? parsed.image_background
 								: "ol_bg",
-						extension_auto_import: true,
-						extensions,
 						extension_十周年UI_enable: true,
 						extension_十周年UI_newDecadeStyle: config.defaultUiStyle,
 						extension_十周年UI_chupaizhishi: "shousha",
 						extension_十周年UI_aloneEquip: true,
 						extension_十周年UI_welcomeVersion: decadeInfo.version || "1.6.0",
 					});
-					return sendText(
-						res,
-						200,
-						"application/json; charset=utf-8",
-						JSON.stringify(parsed),
-						method,
-						{ "Cache-Control": "no-cache" },
-					);
 				}
-				return sendText(res, 200, "application/json; charset=utf-8", raw, method, {
+				if (useQhly) {
+					if (!extensions.includes(QHLY_NAME)) extensions.push(QHLY_NAME);
+					parsed.extension_千幻聆音_enable = true;
+					parsed.qhly_skinButton ??= true;
+					parsed.extension_千幻聆音_qhly_skinButton ??= parsed.qhly_skinButton;
+				}
+				parsed.extension_auto_import = true;
+				parsed.extensions = extensions;
+				return sendText(res, 200, "application/json; charset=utf-8", JSON.stringify(parsed), method, {
 					"Cache-Control": "no-cache",
 				});
 			} catch {

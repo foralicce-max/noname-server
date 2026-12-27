@@ -13,7 +13,7 @@
 - **核心原则**：
   - Git 仓库保持轻量，**不提交** `node_modules/`、`public/noname/`、`dist/`、`android/build/`、`*.apk`、`*.keystore`、`.firebaserc`、`.env*`。
   - 每次新环境拉取后运行 `npm install && npm run setup:web` 即可还原运行环境（全量包用 `npm run setup:web:full`）。
-  - 修改服务端逻辑后必须保持 `npm run check && npm test` 全部通过（当前 **8/8** 用例）。
+  - 修改服务端逻辑后必须保持 `npm run check && npm test` 全部通过（当前 **7/7** 用例）。
   - **版本更新记录约定（必须遵守）**：每次发布新版本或合入重要功能/修复，都**必须同步更新**仓库根目录的 `CHANGELOG.md` 以及本文档（`AGENT.md`）的第 5.3 / 第 7 节。
 
 ---
@@ -192,6 +192,14 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref main 
 - **`v1.11.7-shousha`**（`2026-12-27`）：首个独立离线版 APK。
 
 ### Git 提交历史
+- `ce7060a` — `fix(web): break circular import TDZ crash between get/index.js and get/promises.js`（部署 Cloud Run `noname-server-00017-hx8`）
+- `0f285b3` — `fix(http): return 404 for missing non-core extensions instead of redirecting to CDN`（部署 Cloud Run `noname-server-00016-tlx`）
+- `2e1889f` — `chore(web): remove 千幻聆音 extension (105 MB lighter) and update web defaults`（部署 Cloud Run `noname-server-00015-976`）
+- `727cddd` — `fix(web): cache decadeUI loader.js scripts and retry transient load failures`（部署 Cloud Run `noname-server-00014-sml`）
+- `e396f4e` — `perf(http): add Brotli compression, 8 MiB limit for service-worker.js, 512-entry cache, dynamic ETag/304, and immutable font/.pnpm caching`（部署 Cloud Run `noname-server-00013-twt`）
+- `973fa09` — `Revert "feat(web): enlarge opening character selection dialog and polish decadeUI interaction"`（部署 Cloud Run `noname-server-00012-m4r`）
+- `ed66f1c` — `feat(web): enlarge opening character selection dialog and polish decadeUI interaction`（已回退，原 `noname-server-00011-2fb`）
+- `09de68a` — `docs: update AGENT.md handoff guide with full session state and v1.11.7-shousha.7`
 - `a01d4e6` — `chore(release): prepare v1.11.7-shousha.7 with 千幻聆音 for all 3 packages`
 - `602367e` — `perf(http): add cached gzip compression and ETag/304 support for faster web loading`（部署 Cloud Run `noname-server-00010-z7g`）
 - `0fd1e14` — `docs: update Cloud Run revision to noname-server-00009-xqm after deploying 千幻聆音`
@@ -219,7 +227,7 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref main 
 
 ## 8. 后续待办 / 可选优化方向
 
-- **皮肤包接入**：等待用户提供**真正包含武将图片/动皮骨骼**的皮肤包（注意用户 Google Drive 里的 `千幻聆音4.13.3[密码qianhuan].zip` 已确认是旧版扩展本体、不含皮肤，无需再看）。
-- **网页版进一步提速**（如用户仍觉得慢）：可按需对 `千幻聆音` 的 `theme/`（40M）与 `font/`（33M）做按需 CDN 分流或精简，或默认关闭动态背景画布。
-- **Android 外部目录导入**：可按需为 APK 增加外部目录覆写 + 一键导入皮肤/扩展 ZIP 功能，方便用户直接在手机上导皮肤。
-- **其他可选**：放大开局选将框、联机端允许 1 名真人房主直接带 AI 开局、Cloud Run 绑定免费 `.cloud.run` 短域名、将 Android 签名密钥改为 GitHub Actions Secret 持久化。
+- **网页端武将原画加载提速**：`core` 模式下武将立绘走 `Cloud Run 302 → cdn.jsdelivr.net` 两跳跨境请求；如需提速，可切换 `ASSET_CDN_BASE` 至国内友好镜像（如 `fastly.jsdelivr.net` / `gcore.jsdelivr.net`）或改为全量包直出。
+- **Android / Windows 同步说明**：本次 `千幻聆音` 移除、`loader.js` 缓存重试、`get/index.js` TDZ 修复及 Brotli 优化**仅针对网页端**，未改动 `android/` 与 `desktop/`。
+- **Android 外部目录导入**：可按需为 APK 增加外部目录覆写 + 一键导入皮肤/扩展 ZIP 功能。
+- **其他可选**：联机端允许 1 名真人房主直接带 AI 开局、Cloud Run 绑定免费 `.cloud.run` 短域名、将 Android 签名密钥改为 GitHub Actions Secret 持久化。

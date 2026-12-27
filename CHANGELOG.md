@@ -54,6 +54,10 @@
 
 ## 网页版与联机服务端（`noname-server`）
 
+- **`fix(web)`**（2026-12-27，修订 `noname-server-00014-sml`）— **修复 `decadeUI` `loader.js` 禁用缓存与偶发 `spine.js` 加载失败报错**：
+  - 根因：`extension/十周年UI/src/core/loader.js` 动态加载每个脚本/样式都拼接 `&t=${Date.now()}`，导致每次刷新都强制绕过浏览器缓存重下 `spine.js`（`387 KB`）/ `laya.core.min.js` 等文件，且 `script.onerror` 无重试，跨境网络偶发抖动即弹出 `Failed to load script: extension/十周年UI/src/libs/spine.js`。
+  - 修复：在 `src/http-handler.js` 中拦截并修补 `loader.js`，移除 `&t=${Date.now()}`（保留 `?v=${version}` 命中浏览器缓存），并在 `createScriptElement` 中增加最多 **2 次自动重试**（退避 `300ms` / `600ms`）。
+  - [test/server.test.mjs](test/server.test.mjs) 已新增对应断言（**9/9 通过**）。
 - **`perf(http)`**（2026-12-27，修订 `noname-server-00013-twt`）— **网页版进一步提速：Brotli 压缩 + `8 MiB` 压缩上限 + `512` 项缓存 + 动态 `ETag`/`304` + 7 天 `immutable`**：
   - `src/http-handler.js`：压缩上限从 `4 MiB` 提至 `8 MiB`（修复 `service-worker.js` `4.3 MB` 此前裸传未压缩的问题）；新增 **Brotli（`br`，质量 5）优先 + `gzip` 兜底**，压缩缓存由 `128` 项扩至 `512` 项（按 `${filePath}\0${enc}` 独立缓存）。
   - 为 `sendText()` 动态路由（`/`、`layout.css`、`client-bridge.js`、`config.json`）补齐内容弱 `ETag` 与 `304 Not Modified`；字体与 `node_modules/.pnpm/` 设为 `public, max-age=604800, immutable`（7 天免校验），媒体资源延至 7 天。

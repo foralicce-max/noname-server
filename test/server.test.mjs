@@ -283,6 +283,14 @@ test("Shousha UI (decadeUI) defaults, virtual manifest, local Spine, and CDN rou
 	assert.match(layoutCss, /\.dialog\.prompt\s+\.pointerdiv[\s\S]*pointer-events:\s*auto;/i);
 	assert.match(layoutCss, /\.menu-container\.centermenu\s*\{[^}]*z-index:\s*14;/i);
 
+	// decadeUI loader.js patch drops Date.now() cache-busting and adds retry
+	const loaderRes = await fetch(`${baseUrl}/extension/${extEnc}/src/core/loader.js`);
+	assert.equal(loaderRes.status, 200);
+	const loaderJs = await loaderRes.text();
+	assert.doesNotMatch(loaderJs, /Date\.now\(\)/);
+	assert.match(loaderJs, /loadAttempt/);
+	assert.match(loaderJs, /attempt < 2/);
+
 	// Extension entry & info.json served locally
 	const entryRes = await fetch(`${baseUrl}/extension/${extEnc}/extension.js`);
 	assert.equal(entryRes.status, 200);

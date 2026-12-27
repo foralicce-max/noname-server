@@ -28,7 +28,7 @@
   - 联机状态与指引面板：`https://noname-server-xwbycsdhia-uw.a.run.app/panel`
   - 推荐联机地址：`wss://noname-server-xwbycsdhia-uw.a.run.app/ws`
   - 兼容根路径联机地址：`wss://noname-server-xwbycsdhia-uw.a.run.app`
-- **Cloud Run 当前已知最新修订**：`noname-server-00006-psd`
+- **Cloud Run 当前已知最新修订**：`noname-server-00007-b9x`
 - **Starter Tier 部署约束（务必遵守）**：
   - 仓库根目录**不要**放 `Dockerfile`（Docker/Caddy/Nginx 自部署文件统一放在 `deploy/`，并由 `.gcloudignore` 排除）。
   - 不要执行 `gcloud services enable` 或 `gcloud builds submit`。

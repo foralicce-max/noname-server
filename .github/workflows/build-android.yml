@@ -70,13 +70,16 @@ jobs:
             TAG="v1.11.7-shousha.6"
           fi
           if [[ "${BUILD_MODE}" == "full" ]]; then
+            ASSET_NAME="noname-shousha-v1.11.7.apk"
             TITLE="无名杀 · 手杀版 ${TAG} (Android 全量离线版)"
             NOTES="全量离线包：完整内置无名杀 v1.11.7 所有武将立绘、卡牌贴图、背景图、语音音效、手杀 UI (zziyoo/decadeUI) 皮肤/字体/骨骼动画；进程内加载（无 TCP 端口，不会无法连接），断网开箱即玩单机，联网可直连联机大厅。"
           else
+            ASSET_NAME="noname-shousha-v1.11.7-core.apk"
+            cp "dist/noname-shousha-v1.11.7.apk" "dist/${ASSET_NAME}"
             TITLE="无名杀 · 手杀版 ${TAG} (Android 精简版)"
             NOTES="精简版：内置无名杀 v1.11.7 核心引擎、6 张默认背景图与手杀 UI 骨骼动画，其余资源首次联网自动代理缓存到本地。"
           fi
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
             --title "$TITLE" \
             --notes "$NOTES"
-          gh release upload "$TAG" dist/noname-shousha-v1.11.7.apk --clobber
+          gh release upload "$TAG" "dist/${ASSET_NAME}" --clobber

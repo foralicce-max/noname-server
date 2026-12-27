@@ -12,6 +12,8 @@
   - 根因：此前 `fc94747` 为防止空提示框遮挡「创建房间」弹窗，对 `#arena.decadeUI > .dialog.prompt` 全局设置了 `pointer-events: none;`，仅放行 `.button`/`button`/`a`/`input`。而联机房间列表 `ui.roombase`（`.dialog.prompt.fullwidth.fullheight.fixed.scroll1.scroll2.noupdate`）在初始化时同样被 `decadeUI` 加上了 `.prompt` 类，且房间条目为 `<div class="popup text pointerdiv">`，导致继承 `pointer-events: none` 后所有房间无法点击进入。
   - 修复：仅对 `#arena.decadeUI > .dialog.prompt:not(.fullheight)` 禁用点击穿透；显式恢复 `.dialog.fullwidth.fullheight.fixed.noupdate` 及其内部 `.pointerdiv` 房间条目的 `pointer-events: auto;`；将 `.menu-container.centermenu` 的 `z-index` 提至 `14`，确保高于对局框（`12`）与控制栏（`13`）。
   - 网页版（[src/http-handler.js](src/http-handler.js)）与安卓版（[LocalAssetServer.java](android/app/src/main/java/com/noname/shousha/LocalAssetServer.java)）已同步修复，并更新 [test/server.test.mjs](test/server.test.mjs) 断言。
+  - 同一 Release 同时提供全量离线版（`noname-shousha-v1.11.7.apk`）与精简小包版（`noname-shousha-v1.11.7-core.apk`）。
+  - 网页版 Cloud Run 已更新至修订 `noname-server-00007-b9x`。
 
 ### `v1.11.7-shousha.5`（`versionCode 11111`）— 2026-12-27
 - **全量离线资源打包（`full` 模式）**：GitHub Actions 默认改为执行 `npm run setup:client:full`，将官方 `libnoname/noname` `v1.11.7` 全量武将立绘、卡牌贴图、背景图、语音音效与 `zziyoo/decadeUI` 全量皮肤、字体、骨骼动画完整打包进 APK，**首次断网安装打开即拥有完整贴图与音效，无需等待 CDN 下载**。

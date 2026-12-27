@@ -67,7 +67,7 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
-            TAG="v1.11.7-shousha.5"
+            TAG="v1.11.7-shousha.6"
           fi
           if [[ "${BUILD_MODE}" == "full" ]]; then
             TITLE="无名杀 · 手杀版 ${TAG} (Android 全量离线版)"

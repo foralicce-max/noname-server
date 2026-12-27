@@ -123,7 +123,7 @@ noname-server/
 - 安卓 / iOS / PC 原版客户端各自控制本地 UI，但可与本网页版 **100% 互通联机**。
 
 ### 5.3 Android 离线 APK 打包踩坑点
-- **包名与版本**：`com.noname.shousha`，当前 `versionCode="11111"`、`versionName="1.11.7-shousha.5"`（`minSdk 24`，`targetSdk 35`，`sensorLandscape`，Actions 默认打包 `full` 全量离线资源）。
+- **包名与版本**：`com.noname.shousha`，当前 `versionCode="11112"`、`versionName="1.11.7-shousha.6"`（`minSdk 24`，`targetSdk 35`，`sensorLandscape`，Actions 默认打包 `full` 全量离线资源）。
 - **`aapt2` 会静默跳过以 `.` 开头的文件/目录**：`scripts/build-android.sh` 在拷贝到 `assets/www/` 时必须重命名：
   - `node_modules/.pnpm` → `node_modules/_pnpm`
   - `.decadeui-manifest.json` → `decadeui-manifest.json`
@@ -169,7 +169,8 @@ gh workflow run build-android.yml --repo foralicce-max/noname-server --ref main
 ## 7. 更新历史（按时间倒序）
 
 ### GitHub Releases（Android 离线版，完整记录见 [CHANGELOG.md](CHANGELOG.md)）
-- **`v1.11.7-shousha.5`**（Latest，`2026-12-27`）：改为默认 `full` 全量离线资源模式，完整内置无名杀 `v1.11.7` 全部武将立绘、卡牌贴图、背景图、语音音效与手杀 UI 皮肤/字体/骨骼动画；首次断网打开即带完整贴图与音效；新增 `CHANGELOG.md` 统一记录版本更新。
+- **`v1.11.7-shousha.6`**（Latest，`2026-12-27`）：修复网页版与安卓版 `十周年UI` 联机房间列表点不进去的 bug（`#arena.decadeUI > .dialog.prompt` 仅针对 `:not(.fullheight)` 生效，显式放行 `.dialog.fullwidth.fullheight.fixed.noupdate` 及其内部 `.pointerdiv` 房间条目点击，并将 `.menu-container.centermenu` `z-index` 提至 `14`）。
+- **`v1.11.7-shousha.5`**（`2026-12-27`）：改为默认 `full` 全量离线资源模式，完整内置无名杀 `v1.11.7` 全部武将立绘、卡牌贴图、背景图、语音音效与手杀 UI 皮肤/字体/骨骼动画；首次断网打开即带完整贴图与音效；新增 `CHANGELOG.md` 统一记录版本更新。
 - **`v1.11.7-shousha.4`**（`2026-12-27`）：修复 `shouldInterceptRequest` 不跟随 `302` 重定向导致贴图全部丢失的问题，改为 `proxyCdnWithCache` 代理拉取并原子缓存至本地磁盘（首次联网加载后永久离线可用）。
 - **`v1.11.7-shousha.3`**（`2026-12-27`）：彻底移除 TCP `ServerSocket`，改用进程内 `WebViewClient.shouldInterceptRequest()`（虚拟源 `https://noname.local/`），根治启动显示「无法连接」。
 - **`v1.11.7-shousha.2`**（`2026-12-27`）：修复 Android 14/15/16（红米 Note 17 Pro / HyperOS）启动闪退，将 `LocalAssetServer` 移至后台线程，增加带「复制错误」按钮的启动异常兜底弹窗。

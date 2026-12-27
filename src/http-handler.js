@@ -825,20 +825,28 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 						"$1background-color: rgb(60, 60, 60);",
 					) +
 					`
-/* noname-server fix: empty prompt overlays must not block room-creation / menu clicks */
-#arena.decadeUI > .dialog.prompt,
-#arena.decadeUI > .dialog.prompt > .content-container,
-#arena.decadeUI > .dialog.prompt > .content-container > .content {
+/* noname-server fix: empty prompt overlays must not block room-creation / menu clicks,
+ * while online lobby room-list dialogs (.fullheight.fullwidth.fixed.noupdate) and .pointerdiv rows stay clickable */
+#arena.decadeUI > .dialog.prompt:not(.fullheight),
+#arena.decadeUI > .dialog.prompt:not(.fullheight) > .content-container,
+#arena.decadeUI > .dialog.prompt:not(.fullheight) > .content-container > .content {
 	pointer-events: none;
 }
 #arena.decadeUI > .dialog.prompt .button,
+#arena.decadeUI > .dialog.prompt .pointerdiv,
 #arena.decadeUI > .dialog.prompt button,
 #arena.decadeUI > .dialog.prompt a,
 #arena.decadeUI > .dialog.prompt input {
 	pointer-events: auto;
 }
+#arena.decadeUI > .dialog.fullwidth.fullheight.fixed.noupdate,
+#arena.decadeUI > .dialog.fullwidth.fullheight.fixed.noupdate > .content-container,
+#arena.decadeUI > .dialog.fullwidth.fullheight.fixed.noupdate > .content-container > .content,
+#arena.decadeUI > .dialog.fullwidth.fullheight.fixed.noupdate .pointerdiv {
+	pointer-events: auto;
+}
 .menu-container.centermenu {
-	z-index: 12;
+	z-index: 14;
 }
 #noname-ambient-canvas {
 	position: fixed !important;

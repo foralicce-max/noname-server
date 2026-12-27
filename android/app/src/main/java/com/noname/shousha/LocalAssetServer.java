@@ -10,10 +10,16 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -200,14 +206,28 @@ public class LocalAssetServer {
             + "\tz-index: 0 !important;\n"
             + "}\n";
 
+    private static final int MAX_CACHE_FILE_BYTES = 12 * 1024 * 1024;
+    private static final int CDN_CONNECT_TIMEOUT_MS = 6000;
+    private static final int CDN_READ_TIMEOUT_MS = 12000;
+
     private final AssetManager assets;
+    private final File cdnCacheDir;
     private String decadeUiVersion = "1.6.0";
     private JSONObject decadeDirs;
     private final Set<String> decadeFiles = new HashSet<>();
     private final String cachedVueAssetPath;
 
-    public LocalAssetServer(AssetManager assets) {
+    public LocalAssetServer(AssetManager assets, File cacheRoot) {
         this.assets = assets;
+        File dir = null;
+        if (cacheRoot != null) {
+            dir = new File(cacheRoot, "cdn_cache");
+            if (!dir.exists()) {
+                //noinspection ResultOfMethodCallIgnored
+                dir.mkdirs();
+            }
+        }
+        this.cdnCacheDir = dir;
         loadDecadeManifest();
         this.cachedVueAssetPath = findVueAssetPath();
     }
@@ -323,8 +343,9 @@ public class LocalAssetServer {
             WebResourceResponse localResp = assetResponse(assetPath, guessMime(assetPath), null);
             if (localResp != null) return localResp;
 
-            // Optional heavy assets redirect to jsDelivr CDN when online
-            WebResourceResponse cdnResp = redirectToCdn(segments);
+            // Optional heavy assets: serve from offline disk cache or proxy from jsDelivr CDN as 200 OK
+            // (Android WebView shouldInterceptRequest does not reliably follow 302 redirects for subresources)
+            WebResourceResponse cdnResp = proxyCdnWithCache(segments, assetPath, method);
             if (cdnResp != null) return cdnResp;
 
             return textResponse(404, "Not Found", "text/plain", "Not Found");
@@ -465,21 +486,125 @@ public class LocalAssetServer {
         return textResponse(404, "Not Found", "text/plain", "Not Found");
     }
 
-    private WebResourceResponse redirectToCdn(List<String> segments) {
+    private WebResourceResponse proxyCdnWithCache(List<String> segments, String assetPath, String method) {
         if (segments.isEmpty()) return null;
-        String location;
+        String cdnUrl;
         if (segments.size() > 2 && "extension".equals(segments.get(0)) && DECADE_UI_NAME.equals(segments.get(1))) {
-            location = DECADE_CDN_BASE + "/" + encodePath(segments.subList(2, segments.size()));
+            cdnUrl = DECADE_CDN_BASE + "/" + encodePath(segments.subList(2, segments.size()));
         } else if (isOptionalAssetPath(segments)) {
-            location = CORE_CDN_BASE + "/" + encodePath(segments);
+            cdnUrl = CORE_CDN_BASE + "/" + encodePath(segments);
         } else {
             return null;
         }
-        Map<String, String> headers = baseHeaders();
-        headers.put("Location", location);
+
+        String mime = guessMime(assetPath);
+        String encoding = isTextMime(mime) ? "UTF-8" : null;
+        Map<String, String> headers = new HashMap<>();
+        headers.put("Cache-Control", "public, max-age=86400");
+        headers.put("X-Content-Type-Options", "nosniff");
         headers.put("Access-Control-Allow-Origin", "*");
-        return new WebResourceResponse("text/plain", "UTF-8", 302, "Found",
-                headers, new ByteArrayInputStream(new byte[0]));
+
+        // 1. Serve immediately from persistent offline disk cache if present
+        File cacheFile = cacheFileFor(cdnUrl);
+        if (cacheFile != null && cacheFile.isFile() && cacheFile.length() > 0) {
+            try {
+                if ("HEAD".equals(method)) {
+                    return new WebResourceResponse(mime, encoding, 200, "OK", headers,
+                            new ByteArrayInputStream(new byte[0]));
+                }
+                return new WebResourceResponse(mime, encoding, 200, "OK", headers,
+                        new FileInputStream(cacheFile));
+            } catch (IOException ignored) {
+                // fall through to network fetch
+            }
+        }
+
+        // 2. Fetch from jsDelivr CDN and cache locally for future offline play
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL(cdnUrl);
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("HEAD".equals(method) ? "HEAD" : "GET");
+            conn.setInstanceFollowRedirects(true);
+            conn.setConnectTimeout(CDN_CONNECT_TIMEOUT_MS);
+            conn.setReadTimeout(CDN_READ_TIMEOUT_MS);
+            conn.setRequestProperty("User-Agent", "noname-shousha-android/1.11.7");
+
+            int code = conn.getResponseCode();
+            if (code >= 200 && code < 300) {
+                if ("HEAD".equals(method)) {
+                    return new WebResourceResponse(mime, encoding, 200, "OK", headers,
+                            new ByteArrayInputStream(new byte[0]));
+                }
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                boolean exceedCacheLimit = false;
+                try (InputStream is = conn.getInputStream()) {
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = is.read(buf)) != -1) {
+                        bos.write(buf, 0, n);
+                        if (bos.size() > MAX_CACHE_FILE_BYTES) {
+                            exceedCacheLimit = true;
+                            break;
+                        }
+                    }
+                }
+                if (exceedCacheLimit) {
+                    return textResponse(404, "Not Found", "text/plain", "Asset too large");
+                }
+                byte[] bytes = bos.toByteArray();
+                if (cacheFile != null && bytes.length > 0) {
+                    writeCacheAtomically(cacheFile, bytes);
+                }
+                return new WebResourceResponse(mime, encoding, 200, "OK", headers,
+                        new ByteArrayInputStream(bytes));
+            }
+        } catch (IOException ignored) {
+            // Offline or CDN timeout: fall through to 404 without stalling UI
+        } finally {
+            if (conn != null) {
+                conn.disconnect();
+            }
+        }
+
+        return textResponse(404, "Not Found", "text/plain", "Not Found");
+    }
+
+    private File cacheFileFor(String key) {
+        if (cdnCacheDir == null) return null;
+        String hash = sha256Hex(key);
+        if (hash == null) return null;
+        return new File(cdnCacheDir, hash);
+    }
+
+    private static void writeCacheAtomically(File target, byte[] bytes) {
+        File tmp = new File(target.getParentFile(), target.getName() + ".tmp");
+        try (FileOutputStream fos = new FileOutputStream(tmp)) {
+            fos.write(bytes);
+            fos.flush();
+        } catch (IOException e) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+            return;
+        }
+        if (!tmp.renameTo(target)) {
+            //noinspection ResultOfMethodCallIgnored
+            tmp.delete();
+        }
+    }
+
+    private static String sha256Hex(String input) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] digest = md.digest(input.getBytes(StandardCharsets.UTF_8));
+            StringBuilder sb = new StringBuilder(digest.length * 2);
+            for (byte b : digest) {
+                sb.append(String.format(Locale.ROOT, "%02x", b & 0xFF));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private void loadDecadeManifest() {

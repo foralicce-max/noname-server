@@ -73,7 +73,9 @@ public class MainActivity extends Activity {
             // Parse manifest & locate Vue bundle off the main UI thread, then load in-process via shouldInterceptRequest
             new Thread(() -> {
                 try {
-                    LocalAssetServer server = new LocalAssetServer(getApplicationContext().getAssets());
+                    LocalAssetServer server = new LocalAssetServer(
+                            getApplicationContext().getAssets(),
+                            getApplicationContext().getCacheDir());
                     if (destroyed) return;
                     localServer = server;
                     runOnUiThread(() -> {

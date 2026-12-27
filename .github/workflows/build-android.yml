@@ -46,7 +46,7 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
-            TAG="v1.11.7-shousha.3"
+            TAG="v1.11.7-shousha.4"
           fi
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
             --title "无名杀 · 手杀版 ${TAG} (Android 独立离线版)" \

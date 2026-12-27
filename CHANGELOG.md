@@ -54,6 +54,10 @@
 
 ## 网页版与联机服务端（`noname-server`）
 
+- **`fix(web)`**（2026-12-27，修订 `noname-server-00017-hx8`）— **修复上游循环依赖导致的 `Cannot access 'Promises' before initialization` 报错**：
+  - 根因：`libnoname/noname` `v1.11.7` 中 `noname/get/index.js` 与 `noname/get/promises.js` 相互导入，浏览器模块评估顺序竞态时会触发 TDZ `ReferenceError`。
+  - 修复：在 `src/http-handler.js` 拦截 `/noname/get/index.js`，移除对 `./promises.js` 的循环导入并直接内联 `promises = { zip() { return new Promise((resolve) => get.zip(resolve)); } };`。
+  - [test/server.test.mjs](test/server.test.mjs) 已新增对应断言（**7/7 通过**）。
 - **`fix(http)`**（2026-12-27，修订 `noname-server-00016-tlx`）— **阻止已删除/未知扩展 `302` 跳转游戏核心 CDN**：
   - 排查 Cloud Run 日志发现：客户端本地缓存仍引用已移除的 `千幻聆音` 时，`/extension/千幻聆音/info.json` 被 `redirectToCdn` 误重定向至 `cdn.jsdelivr.net`（增加等待超时）。
   - 修复：在 `src/http-handler.js` 中对非 `十周年UI` 的缺失 `extension/*` 直接返回 `404`（无重定向），并补充 [test/server.test.mjs](test/server.test.mjs) 断言（**7/7 通过**）。

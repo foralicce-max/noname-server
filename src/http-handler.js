@@ -1020,6 +1020,25 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 			}
 		}
 
+		// Fix upstream circular import TDZ crash: noname/get/index.js <-> noname/get/promises.js
+		if (pathname === "/noname/get/index.js") {
+			const getIndexPath = path.join(config.clientDir, "noname", "get", "index.js");
+			try {
+				const rawJs = await fsp.readFile(getIndexPath, "utf-8");
+				const patchedJs = rawJs
+					.replace('import { Promises } from "./promises.js";\n', "")
+					.replace(
+						"promises = new Promises();",
+						"promises = { zip() { return new Promise((resolve) => get.zip(resolve)); } };",
+					);
+				return sendText(res, 200, "text/javascript; charset=utf-8", patchedJs, method, {
+					"Cache-Control": "no-cache",
+				});
+			} catch {
+				// fall through to static serving
+			}
+		}
+
 		// Read-only Noname filesystem compatibility endpoints
 		if (
 			pathname === "/checkFile" ||

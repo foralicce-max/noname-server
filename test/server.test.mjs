@@ -174,6 +174,14 @@ test("Noname web client compatibility shims work properly", async () => {
 	const modeRes = await fetch(`${baseUrl}/mode/identity/index.js`);
 	assert.equal(modeRes.status, 200);
 	assert.match(modeRes.headers.get("content-type") || "", /text\/javascript/);
+
+	// Upstream circular import TDZ fix for /noname/get/index.js
+	const getIndexRes = await fetch(`${baseUrl}/noname/get/index.js`);
+	assert.equal(getIndexRes.status, 200);
+	const getIndexJs = await getIndexRes.text();
+	assert.doesNotMatch(getIndexJs, /import\s*\{\s*Promises\s*\}\s*from\s*["']\.\/promises\.js["']/);
+	assert.doesNotMatch(getIndexJs, /new Promises\(\)/);
+	assert.match(getIndexJs, /promises\s*=\s*\{\s*zip\(\)/);
 });
 
 test("read-only FS endpoints, write rejection, path traversal guard, and CDN redirect", async () => {

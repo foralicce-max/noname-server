@@ -28,7 +28,7 @@
   - 联机状态与指引面板：`https://noname-server-xwbycsdhia-uw.a.run.app/panel`
   - 推荐联机地址：`wss://noname-server-xwbycsdhia-uw.a.run.app/ws`
   - 兼容根路径联机地址：`wss://noname-server-xwbycsdhia-uw.a.run.app`
-- **Cloud Run 当前最新修订**：`noname-server-00016-tlx`（网页端已移除 `千幻聆音` 且缺失扩展直接 `404`；保留 `十周年UI`、联机房间点击修复、Brotli/`gzip` + `8 MiB` 上限 + `512` 项缓存 + 动态 `ETag`/`304` + 7 天 `immutable`、`decadeUI loader.js` 去 `Date.now()` 缓存与 2 次重试）
+- **Cloud Run 当前最新修订**：`noname-server-00017-hx8`（网页端已移除 `千幻聆音`、缺失扩展直接 `404`、**修复 `get/index.js` ↔ `promises.js` TDZ 循环依赖**；保留 `十周年UI`、联机房间点击修复、Brotli/`gzip` + `8 MiB` 上限 + `512` 项缓存 + 动态 `ETag`/`304` + 7 天 `immutable`、`decadeUI loader.js` 去 `Date.now()` 缓存与 2 次重试）
   - 实测效果：`service-worker.js` `4.30 MB → 1.07 MB`（-75.1%），`character/offline.js` `431 KB → 355 KB`（`br`），`千幻聆音/extension/content.js` `726.8 KB → 94.1 KB`（-87%），`/` 二次协商 `304` `0 B`。
 - **注意**：`/healthz` 在 Cloud Run 线上可能被平台保留路径拦截返回 `404`，线上存活检查请用 `/api/status`。
 - **Starter Tier 部署约束（务必遵守）**：

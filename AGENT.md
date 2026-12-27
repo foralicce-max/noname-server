@@ -182,6 +182,8 @@ gh workflow run build-android.yml --repo foralicce-max/noname-server --ref main
 - **`v1.11.7-shousha`**（`2026-12-27`）：首个独立离线版 APK（约 56 MB，1,648 个资源文件，v2/v3 签名）。
 
 ### Git 提交历史
+- `58de30f` — `fix(deploy): anchor /dist/ in .gcloudignore so .pnpm dist assets are uploaded to Cloud Run`
+  - 将 `.gcloudignore` 中的 `dist/` 改为根锚点 `/dist/`，避免递归过滤 `public/noname/node_modules/.pnpm/*/node_modules/*/dist/`（`vue`、`dedent`、`pinyin-pro`、`codemirror`）；重新部署 Cloud Run 修订 `noname-server-00008-pfj`，修复网页版白屏 404。
 - `ba62a07` — `fix(android): proxy and cache CDN assets as 200 OK instead of 302 in shouldInterceptRequest`
   - 将 `redirectToCdn` 升级为 `proxyCdnWithCache`（`HttpURLConnection` + SHA-256 本地缓存目录），解决贴图缺失。
 - `b5e706a` — `fix(android): serve offline assets in-process via shouldInterceptRequest to fix connection refused`

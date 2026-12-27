@@ -43,6 +43,10 @@
 
 ## 网页版与联机服务端（`noname-server`）
 
+- **`58de30f`**（2026-12-27）— **修复网页版 Cloud Run 部署白屏（`.pnpm/*/dist/` 404）**：
+  - 根因：`cdc4013` 在 [.gcloudignore](.gcloudignore) 中加入了未锚定根目录的 `dist/`，导致修订 `noname-server-00007-b9x` 部署时 `gcloud` 递归忽略了 `public/noname/node_modules/.pnpm/*/node_modules/*/dist/`（`vue`、`dedent`、`pinyin-pro`、`codemirror`），造成网页端加载 404 且 `/vue` 回退至占位 stub，停留在空白粒子画布。
+  - 修复：将 `.gcloudignore` 中的 `dist/` 改为 `/dist/` 仅排除仓库根目录，重新拉取客户端并部署 Cloud Run 修订 `noname-server-00008-pfj`。
+  - 验证：`vue.esm-browser.js`、`/vue`、`dedent.js`、`pinyin-pro/dist/index.js` 及 `/api/status` 均恢复 `HTTP 200`，浏览器实测游戏界面与新手向导正常渲染。
 - **`a40a4f5`** — 新增 `AGENT.md` 开发交接与项目记忆文档。
 - **`45c8590`** — 升级 `/_server/client-bridge.js` 动态氛围背景（呼吸金光、流动云雾、上升流金星火、飘落暖色花瓣），并在 `layout.css` 补丁中锁定 `#noname-ambient-canvas` 定位。
 - **`fc94747`** — 修复联机大厅点击「创建房间」后 `#arena.decadeUI > .dialog.prompt` 透明空容器遮挡按钮点击的问题，提升 `.menu-container.centermenu` `z-index: 12`。

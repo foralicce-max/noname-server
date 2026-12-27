@@ -192,7 +192,8 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref main 
 - **`v1.11.7-shousha`**（`2026-12-27`）：首个独立离线版 APK。
 
 ### Git 提交历史
-- `ce7060a` — `fix(web): break circular import TDZ crash between get/index.js and get/promises.js`（部署 Cloud Run `noname-server-00017-hx8`）
+- `5c45f6a` — `fix(web): inline class Promises in /noname/get/index.js to fix SyntaxError crash`（部署 Cloud Run `noname-server-00018-r2h`）
+- `ce7060a` — `fix(web): break circular import TDZ crash between get/index.js and get/promises.js`（部署 Cloud Run `noname-server-00017-hx8`，后因导出缺失回归由 `5c45f6a` 修复）
 - `0f285b3` — `fix(http): return 404 for missing non-core extensions instead of redirecting to CDN`（部署 Cloud Run `noname-server-00016-tlx`）
 - `2e1889f` — `chore(web): remove 千幻聆音 extension (105 MB lighter) and update web defaults`（部署 Cloud Run `noname-server-00015-976`）
 - `727cddd` — `fix(web): cache decadeUI loader.js scripts and retry transient load failures`（部署 Cloud Run `noname-server-00014-sml`）
@@ -227,7 +228,18 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref main 
 
 ## 8. 后续待办 / 可选优化方向
 
+### 本次对话排查结论（2026-12-27，修订 `noname-server-00018-r2h` 浏览器实测）
+- **已修复并上线**：此前 `ce7060a`（`00017-hx8`）移除了 `import { Promises }` 但遗漏 `export { Get, Is, Promises, get, setGet }`，导致线上 `noname/get/index.js:7475:3` 抛出 `Uncaught SyntaxError: Export 'Promises' is not defined in module` 白屏并连续弹窗。`5c45f6a`（`00018-r2h`）改为内联 `class Promises { zip() { return new Promise((resolve) => get.zip(resolve)); } }` 后，`npm run check && npm test` **7/7 通过**，ESM 语法校验通过。
+- **线上复测通过**：`https://noname-server-xwbycsdhia-uw.a.run.app/` 无 JS 报错/无异常弹窗；主界面（`ol_bg.jpg` + 十周年UI/手杀风格）、`选项`/`武将`/`扩展` 菜单、WebSocket 联机大厅（`在线 (2)`）以及 8 人 `身份` 模式选将界面（龙框、`界孙休` 等）均正常渲染。
+- **发现的次要 UI / 资源问题（非致命，待按需修复）**：
+  1. **顶栏与十周年UI角标重叠**：左上 `选项` 与绿色 `?`（`shenfen.png`）重叠、`暂停` 虽带 `hidden` 类仍略微可见；右上 `关闭其他扩展` 与 `+`（`shousha/button.png`）重叠。
+  2. **新手向导提示缺少操作按钮**：首次进入居中提示 `“欢迎来到无名杀，是否进入新手向导？”` 未渲染 `进入`/`跳过` 按钮。
+  3. **`开始` 菜单红色 `启` 按钮遮挡开关**：`身份` 与 `联机` 标签页下，圆形 `启` 按钮压住了部分开关行；`联机大厅` 输入框视觉上截断长 WSS URL。
+  4. **选将框底部 `选择座位` 需滚动可见**；`幻法正` 渲染为黑色剪影（缺少立绘）。
+  5. **2 条无害 `404`**：`/preload.js`（Electron 探测）与 `/favicon.ico`。
+
+### 其他待办
 - **网页端武将原画加载提速**：`core` 模式下武将立绘走 `Cloud Run 302 → cdn.jsdelivr.net` 两跳跨境请求；如需提速，可切换 `ASSET_CDN_BASE` 至国内友好镜像（如 `fastly.jsdelivr.net` / `gcore.jsdelivr.net`）或改为全量包直出。
-- **Android / Windows 同步说明**：本次 `千幻聆音` 移除、`loader.js` 缓存重试、`get/index.js` TDZ 修复及 Brotli 优化**仅针对网页端**，未改动 `android/` 与 `desktop/`。
+- **Android / Windows 同步说明**：本次 `千幻聆音` 移除、`loader.js` 缓存重试、`get/index.js` TDZ/导出修复及 Brotli 优化**仅针对网页端**，未改动 `android/` 与 `desktop/`。
 - **Android 外部目录导入**：可按需为 APK 增加外部目录覆写 + 一键导入皮肤/扩展 ZIP 功能。
 - **其他可选**：联机端允许 1 名真人房主直接带 AI 开局、Cloud Run 绑定免费 `.cloud.run` 短域名、将 Android 签名密钥改为 GitHub Actions Secret 持久化。

@@ -501,3 +501,32 @@ test("installed QHLY entry, web adapter and skin effects are served", {
 		assert.equal((await fetch(root + file, { method: "HEAD", redirect: "manual" })).status, 200, file);
 	}
 });
+
+test("HTTP performance: Brotli compression on service-worker.js, ETag/304 on sendText routes, immutable .pnpm cache", async () => {
+	// service-worker.js (> 4 MiB) is now compressed with Brotli
+	const swRes = await fetch(`${baseUrl}/service-worker.js`, { headers: { "Accept-Encoding": "br, gzip" } });
+	assert.equal(swRes.status, 200);
+	assert.equal(swRes.headers.get("content-encoding"), "br");
+	const swEtag = swRes.headers.get("etag");
+	assert.ok(swEtag, "expected ETag on service-worker.js");
+	const sw304 = await fetch(`${baseUrl}/service-worker.js`, { headers: { "If-None-Match": swEtag } });
+	assert.equal(sw304.status, 304);
+
+	// Dynamic sendText route (/) supports Brotli and ETag/304
+	const rootRes = await fetch(`${baseUrl}/`, { headers: { "Accept-Encoding": "br, gzip" } });
+	assert.equal(rootRes.status, 200);
+	assert.equal(rootRes.headers.get("content-encoding"), "br");
+	const rootEtag = rootRes.headers.get("etag");
+	assert.ok(rootEtag, "expected ETag on /");
+	const root304 = await fetch(`${baseUrl}/`, { headers: { "If-None-Match": rootEtag } });
+	assert.equal(root304.status, 304);
+
+	// Versioned .pnpm asset gets 7-day immutable caching
+	const pnpmRoot = path.join(app.config.clientDir, "node_modules", ".pnpm");
+	const firstEntry = fs.readdirSync(pnpmRoot).find(name => name.startsWith("vue@"));
+	const pnpmRes = await fetch(
+		`${baseUrl}/node_modules/.pnpm/${encodeURIComponent(firstEntry)}/node_modules/vue/dist/vue.esm-browser.js`,
+	);
+	assert.equal(pnpmRes.status, 200);
+	assert.equal(pnpmRes.headers.get("cache-control"), "public, max-age=604800, immutable");
+});

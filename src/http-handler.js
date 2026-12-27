@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
@@ -7,10 +8,11 @@ import zlib from "node:zlib";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const panelDir = path.join(__dirname, "panel");
 const COMPRESSIBLE_EXTS = new Set([".html", ".htm", ".js", ".mjs", ".cjs", ".ts", ".css", ".json", ".svg", ".txt", ".md"]);
-const MIN_GZIP_BYTES = 1024;
-const MAX_GZIP_SOURCE_BYTES = 4 * 1024 * 1024;
-const MAX_GZIP_CACHE_ENTRIES = 128;
-const gzipCache = new Map();
+const MIN_COMPRESS_BYTES = 1024;
+const MAX_COMPRESS_SOURCE_BYTES = 8 * 1024 * 1024;
+const MAX_COMPRESS_CACHE_ENTRIES = 512;
+const compressCache = new Map();
+const BROTLI_OPTIONS = { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } };
 
 const MIME_TYPES = {
 	".html": "text/html; charset=utf-8",
@@ -232,20 +234,44 @@ function sendJson(res, statusCode, payload, method = "GET") {
 
 function sendText(res, statusCode, contentType, body, method = "GET", extraHeaders = {}) {
 	const raw = Buffer.isBuffer(body) ? body : Buffer.from(body, "utf-8");
-	const canCompress =
-		raw.length >= MIN_GZIP_BYTES &&
-		raw.length <= MAX_GZIP_SOURCE_BYTES &&
-		acceptsGzip(res.req) &&
-		/(text\/|application\/json|image\/svg\+xml)/i.test(contentType);
-	const out = canCompress ? zlib.gzipSync(raw, { level: 6 }) : raw;
+	const cacheControl = extraHeaders["Cache-Control"];
+	const isNoStore = typeof cacheControl === "string" && /\bno-store\b/i.test(cacheControl);
+	let etag;
+	if (statusCode === 200 && !isNoStore && !extraHeaders.ETag) {
+		const hash = crypto.createHash("sha1").update(raw).digest("base64url").slice(0, 16);
+		etag = `W/"${raw.length}-${hash}"`;
+		const ifNoneMatch = res.req?.headers?.["if-none-match"];
+		if (typeof ifNoneMatch === "string" && ifNoneMatch === etag) {
+			res.writeHead(304, {
+				ETag: etag,
+				"X-Content-Type-Options": "nosniff",
+				...extraHeaders,
+			});
+			res.end();
+			return;
+		}
+	}
+	const enc =
+		raw.length >= MIN_COMPRESS_BYTES &&
+		raw.length <= MAX_COMPRESS_SOURCE_BYTES &&
+		/(text\/|application\/json|image\/svg\+xml)/i.test(contentType)
+			? pickEncoding(res.req)
+			: null;
+	let out = raw;
+	if (enc === "br") {
+		out = zlib.brotliCompressSync(raw, BROTLI_OPTIONS);
+	} else if (enc === "gzip") {
+		out = zlib.gzipSync(raw, { level: 6 });
+	}
 	const headers = {
 		"Content-Type": contentType,
 		"X-Content-Type-Options": "nosniff",
 		"Content-Length": out.length,
+		...(etag ? { ETag: etag } : {}),
 		...extraHeaders,
 	};
-	if (canCompress) {
-		headers["Content-Encoding"] = "gzip";
+	if (enc) {
+		headers["Content-Encoding"] = enc;
 		headers.Vary = "Accept-Encoding";
 	}
 	res.writeHead(statusCode, headers);
@@ -301,17 +327,26 @@ function isOptionalAssetPath(segments) {
 	return segments.length > 0 && OPTIONAL_ASSET_DIRS.has(segments[0]);
 }
 
-function acceptsGzip(req) {
+function pickEncoding(req) {
 	const enc = req?.headers?.["accept-encoding"];
-	return typeof enc === "string" && /\bgzip\b/i.test(enc);
+	if (typeof enc !== "string") return null;
+	if (/\bbr\b/i.test(enc)) return "br";
+	if (/\bgzip\b/i.test(enc)) return "gzip";
+	return null;
 }
 
 function getCacheHeader(ext, relPath) {
 	if (ext === ".html" || relPath === "service-worker.js") return "no-cache";
-	if ([".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".mp3", ".ogg", ".wav", ".m4a", ".mp4", ".webm"].includes(ext)) {
-		return "public, max-age=86400";
+	if ([".woff", ".woff2", ".ttf", ".otf", ".eot"].includes(ext)) {
+		return "public, max-age=604800, immutable";
 	}
-	if ([".js", ".mjs", ".css", ".woff", ".woff2", ".ttf", ".otf"].includes(ext)) {
+	if (relPath.startsWith("node_modules/.pnpm/") && [".js", ".mjs", ".cjs", ".css"].includes(ext)) {
+		return "public, max-age=604800, immutable";
+	}
+	if ([".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".mp3", ".ogg", ".wav", ".m4a", ".mp4", ".webm", ".skel", ".atlas"].includes(ext)) {
+		return "public, max-age=604800";
+	}
+	if ([".js", ".mjs", ".css"].includes(ext)) {
 		return "public, max-age=86400";
 	}
 	return "public, max-age=300";
@@ -393,37 +428,43 @@ async function serveFile(res, filePath, method, { contentType, cacheControl = "n
 		return true;
 	}
 
-	const canGzip =
+	const enc =
 		COMPRESSIBLE_EXTS.has(ext) &&
-		stat.size >= MIN_GZIP_BYTES &&
-		stat.size <= MAX_GZIP_SOURCE_BYTES &&
-		acceptsGzip(res.req);
+		stat.size >= MIN_COMPRESS_BYTES &&
+		stat.size <= MAX_COMPRESS_SOURCE_BYTES
+			? pickEncoding(res.req)
+			: null;
 
-	if (canGzip) {
-		let entry = gzipCache.get(filePath);
+	if (enc) {
+		const cacheKey = `${filePath}\0${enc}`;
+		let entry = compressCache.get(cacheKey);
 		if (!entry || entry.size !== stat.size || entry.mtimeMs !== stat.mtimeMs) {
 			const raw = await fsp.readFile(filePath);
-			const gz = await new Promise((resolve, reject) => {
-				zlib.gzip(raw, { level: 6 }, (err, out) => (err ? reject(err) : resolve(out)));
+			const buf = await new Promise((resolve, reject) => {
+				if (enc === "br") {
+					zlib.brotliCompress(raw, BROTLI_OPTIONS, (err, out) => (err ? reject(err) : resolve(out)));
+				} else {
+					zlib.gzip(raw, { level: 6 }, (err, out) => (err ? reject(err) : resolve(out)));
+				}
 			});
-			entry = { size: stat.size, mtimeMs: stat.mtimeMs, gz };
-			if (gzipCache.size >= MAX_GZIP_CACHE_ENTRIES) {
-				const oldestKey = gzipCache.keys().next().value;
-				if (oldestKey !== undefined) gzipCache.delete(oldestKey);
+			entry = { size: stat.size, mtimeMs: stat.mtimeMs, buf };
+			if (compressCache.size >= MAX_COMPRESS_CACHE_ENTRIES) {
+				const oldestKey = compressCache.keys().next().value;
+				if (oldestKey !== undefined) compressCache.delete(oldestKey);
 			}
-			gzipCache.set(filePath, entry);
+			compressCache.set(cacheKey, entry);
 		}
 		res.writeHead(200, {
 			"Content-Type": contentType || MIME_TYPES[ext] || "application/octet-stream",
-			"Content-Length": entry.gz.length,
-			"Content-Encoding": "gzip",
+			"Content-Length": entry.buf.length,
+			"Content-Encoding": enc,
 			Vary: "Accept-Encoding",
 			ETag: etag,
 			"Cache-Control": cacheControl,
 			"X-Content-Type-Options": "nosniff",
 			...extraHeaders,
 		});
-		res.end(method === "HEAD" ? undefined : entry.gz);
+		res.end(method === "HEAD" ? undefined : entry.buf);
 		return true;
 	}
 

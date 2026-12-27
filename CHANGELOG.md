@@ -54,6 +54,11 @@
 
 ## 网页版与联机服务端（`noname-server`）
 
+- **`perf(http)`**（2026-12-27，修订 `noname-server-00013-twt`）— **网页版进一步提速：Brotli 压缩 + `8 MiB` 压缩上限 + `512` 项缓存 + 动态 `ETag`/`304` + 7 天 `immutable`**：
+  - `src/http-handler.js`：压缩上限从 `4 MiB` 提至 `8 MiB`（修复 `service-worker.js` `4.3 MB` 此前裸传未压缩的问题）；新增 **Brotli（`br`，质量 5）优先 + `gzip` 兜底**，压缩缓存由 `128` 项扩至 `512` 项（按 `${filePath}\0${enc}` 独立缓存）。
+  - 为 `sendText()` 动态路由（`/`、`layout.css`、`client-bridge.js`、`config.json`）补齐内容弱 `ETag` 与 `304 Not Modified`；字体与 `node_modules/.pnpm/` 设为 `public, max-age=604800, immutable`（7 天免校验），媒体资源延至 7 天。
+  - 线上实测（对比 `00010-z7g`）：`service-worker.js` `4.30 MB → 1.07 MB`（**-75.1%，省 3.23 MB**），`character/offline.js` `431 KB → 355 KB`（-17.8%），`character/xianding.js` `445 KB → 376 KB`（-15.6%），`千幻聆音/extension/content.js` `117 KB → 94 KB`（-19.3%），`layout.css` `5.2 KB → 4.8 KB`（-7.0%），`/` `4.5 KB → 4.1 KB`（二次协商 `304` `0 B`）。
+  - [test/server.test.mjs](test/server.test.mjs) 新增第 9 个用例（**9/9 通过**）。
 - **`perf(http)`**（2026-12-27，修订 `noname-server-00010-z7g`）— **新增 `gzip` 压缩与 `ETag`/`304` 协商缓存**：
   - `src/http-handler.js` 对文本静态资源（JS/CSS/HTML/JSON/SVG 等 ≥ 1 KB）自动启用 `gzip` 压缩（带 128 项内存缓存），支持弱 `ETag` / `If-None-Match` → `304 Not Modified`，并将 JS/CSS/字体缓存有效期由 `1h` 提升至 `24h`。
   - 线上实测：`index.html` 从 `30.6 KB` 降至 `4.5 KB`（-85%），`千幻聆音/extension/content.js` 从 `726.8 KB` 降至 `116.6 KB`（-84%），二次协商 `304` 为 `0 B` / `89 ms`。

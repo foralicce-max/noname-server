@@ -54,7 +54,11 @@
 
 ## 网页版与联机服务端（`noname-server`）
 
-- **`fix(web)`**（2026-12-27，修订 `noname-server-00017-hx8`）— **修复上游循环依赖导致的 `Cannot access 'Promises' before initialization` 报错**：
+- **`fix(web)`**（2026-12-27，修订 `noname-server-00018-r2h`）— **修复 `ce7060a` 引发的 `Export 'Promises' is not defined in module` 白屏启动崩溃**：
+  - 根因：`ce7060a` 移除了 `noname/get/index.js` 中的 `import { Promises } from "./promises.js";` 并将 `promises = new Promises();` 替换为对象字面量，但未处理文件末尾的 `export { Get, Is, Promises, get, setGet };`，导致浏览器直接抛出 `SyntaxError` 白屏并连续弹窗。
+  - 修复：在 `src/http-handler.js` 改为直接内联 `class Promises { zip() { return new Promise((resolve) => get.zip(resolve)); } }`，既断开循环导入，又保留 `new Promises()` 与 `export { Promises }`。
+  - 验证：[test/server.test.mjs](test/server.test.mjs) **7/7 通过**，ESM 语法校验通过；浏览器实测线上 `https://noname-server-xwbycsdhia-uw.a.run.app/` 无 JS 报错，可正常进入联机大厅与 8 人身份模式。
+- **`fix(web)`**（2026-12-27，修订 `noname-server-00017-hx8`）— **修复上游循环依赖导致的 `Cannot access 'Promises' before initialization` 报错**（该版本后续存在导出缺失回归，已由 `00018-r2h` 修复）：
   - 根因：`libnoname/noname` `v1.11.7` 中 `noname/get/index.js` 与 `noname/get/promises.js` 相互导入，浏览器模块评估顺序竞态时会触发 TDZ `ReferenceError`。
   - 修复：在 `src/http-handler.js` 拦截 `/noname/get/index.js`，移除对 `./promises.js` 的循环导入并直接内联 `promises = { zip() { return new Promise((resolve) => get.zip(resolve)); } };`。
   - [test/server.test.mjs](test/server.test.mjs) 已新增对应断言（**7/7 通过**）。

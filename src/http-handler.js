@@ -1025,12 +1025,10 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 			const getIndexPath = path.join(config.clientDir, "noname", "get", "index.js");
 			try {
 				const rawJs = await fsp.readFile(getIndexPath, "utf-8");
-				const patchedJs = rawJs
-					.replace('import { Promises } from "./promises.js";\n', "")
-					.replace(
-						"promises = new Promises();",
-						"promises = { zip() { return new Promise((resolve) => get.zip(resolve)); } };",
-					);
+				const patchedJs = rawJs.replace(
+					'import { Promises } from "./promises.js";',
+					"class Promises { zip() { return new Promise((resolve) => get.zip(resolve)); } }",
+				);
 				return sendText(res, 200, "text/javascript; charset=utf-8", patchedJs, method, {
 					"Cache-Control": "no-cache",
 				});

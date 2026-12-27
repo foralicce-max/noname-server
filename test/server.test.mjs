@@ -180,8 +180,9 @@ test("Noname web client compatibility shims work properly", async () => {
 	assert.equal(getIndexRes.status, 200);
 	const getIndexJs = await getIndexRes.text();
 	assert.doesNotMatch(getIndexJs, /import\s*\{\s*Promises\s*\}\s*from\s*["']\.\/promises\.js["']/);
-	assert.doesNotMatch(getIndexJs, /new Promises\(\)/);
-	assert.match(getIndexJs, /promises\s*=\s*\{\s*zip\(\)/);
+	assert.match(getIndexJs, /class Promises\s*\{\s*zip\(\)/);
+	assert.match(getIndexJs, /promises\s*=\s*new Promises\(\);/);
+	assert.match(getIndexJs, /export\s*\{[\s\S]*\bPromises\b[\s\S]*\};/);
 });
 
 test("read-only FS endpoints, write rejection, path traversal guard, and CDN redirect", async () => {

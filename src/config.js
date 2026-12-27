@@ -68,6 +68,7 @@ export function loadConfig(overrides = {}) {
 		decadeUiRef,
 		decadeUiCdnBase: normalizedDecadeCdn,
 		defaultUiStyle,
+		defaultHallUrl: overrides.defaultHallUrl ?? process.env.DEFAULT_HALL_URL ?? "",
 		heartbeatIntervalMs:
 			overrides.heartbeatIntervalMs ?? parsePositiveInt(process.env.HEARTBEAT_INTERVAL_MS, 25000),
 		keyCheckTimeoutMs:

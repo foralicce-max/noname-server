@@ -69,9 +69,13 @@ noname-server/
 │       │   ├── MainActivity.java      # 横屏全屏 WebView、shouldInterceptRequest 进程内加载、原生 JS 弹窗、加载错误弹窗兜底
 │       │   └── LocalAssetServer.java  # 进程内 WebResourceResponse 资源与只读 FS API 处理器（无 TCP 端口，纯离线单机 + 联机）
 │       └── res/                       # 字符串、全屏主题与生成的应用图标
+├── desktop/                   # Windows 电脑版 Electron 免安装便携壳（复用 src/server.js，支持 defaultHallUrl）
+│   ├── main.js
+│   └── package.json
 ├── deploy/                    # 自部署套件（Dockerfile / docker-compose.yml / Caddyfile / nginx.conf / .env.example）
 ├── .github/workflows/
-│   └── build-android.yml      # GitHub Actions 自动构建并发布 Android APK 到 Releases
+│   ├── build-android.yml      # GitHub Actions 自动构建并发布 Android APK 到 Releases
+│   └── build-desktop.yml      # GitHub Actions 自动构建并发布 Windows x64 电脑版到同版本 Release
 ├── test/server.test.mjs       # Node 内置 node:test 端到端测试（6 个用例）
 ├── package.json
 ├── README.md

@@ -4,10 +4,12 @@
 .firebaserc
 deploy/
 android/
+desktop/
 dist/
 test/
 scripts/
 README.md
+CHANGELOG.md
 AGENT.md
 node_modules/.cache/
 .cache/

@@ -1,0 +1,93 @@
+name: Build & Release Windows Desktop
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "电脑版资源模式 (core = 精简快速下载版 ~220MB，full = 全量离线版 ~1.4GB)"
+        required: false
+        default: "core"
+        type: choice
+        options:
+          - core
+          - full
+      tag:
+        description: "要上传到的 Release 标签"
+        required: false
+        default: "v1.11.7-shousha.6"
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install runtime dependency (ws)
+        run: npm install --omit=dev
+
+      - name: Fetch Noname client and Shousha UI (decadeUI)
+        env:
+          BUILD_MODE: ${{ github.event.inputs.mode || 'core' }}
+        run: |
+          if [[ "${BUILD_MODE}" == "full" ]]; then
+            npm run setup:client:full
+          else
+            npm run setup:client
+          fi
+          df -h
+
+      - name: Package Windows x64 portable Electron app
+        env:
+          BUILD_MODE: ${{ github.event.inputs.mode || 'core' }}
+        run: |
+          set -euo pipefail
+          ELECTRON_VER="v33.2.1"
+          STAGE="out/noname-shousha-win-x64"
+          mkdir -p out dist "${STAGE}"
+
+          echo "==> 下载 Electron ${ELECTRON_VER} (win32-x64)..."
+          curl -fSL -o out/electron.zip "https://github.com/electron/electron/releases/download/${ELECTRON_VER}/electron-${ELECTRON_VER}-win32-x64.zip"
+          unzip -oq out/electron.zip -d "${STAGE}"
+          rm -f out/electron.zip
+
+          mv "${STAGE}/electron.exe" "${STAGE}/noname-shousha.exe"
+          rm -rf "${STAGE}/resources/default_app.asar"
+
+          APP_DIR="${STAGE}/resources/app"
+          mkdir -p "${APP_DIR}/public"
+          cp desktop/package.json desktop/main.js "${APP_DIR}/"
+          cp -a src "${APP_DIR}/src"
+          cp -a node_modules "${APP_DIR}/node_modules"
+          mv public/noname "${APP_DIR}/public/noname"
+
+          if [[ "${BUILD_MODE}" == "full" ]]; then
+            ZIP_NAME="noname-shousha-v1.11.7-win-x64-full.zip"
+          else
+            ZIP_NAME="noname-shousha-v1.11.7-win-x64.zip"
+          fi
+
+          echo "==> 压缩为 dist/${ZIP_NAME}..."
+          (cd out && zip -rq "../dist/${ZIP_NAME}" noname-shousha-win-x64)
+          rm -rf out
+          ls -lh "dist/${ZIP_NAME}"
+          echo "ZIP_NAME=${ZIP_NAME}" >> "$GITHUB_ENV"
+
+      - name: Upload to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.tag || 'v1.11.7-shousha.6' }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
+            --title "无名杀 · 手杀版 ${TAG}" \
+            --notes "包含 Android APK 与 Windows 电脑版客户端。"
+          gh release upload "$TAG" "dist/${ZIP_NAME}" --clobber

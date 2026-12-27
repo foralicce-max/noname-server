@@ -726,9 +726,15 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 			if (served) return;
 		}
 
-		// Client bridge setting lib.hallURL to this server's WS endpoint
+		// Client bridge setting lib.hallURL to this server's WS endpoint (or configured remote hall for desktop builds)
 		if (pathname === "/_server/client-bridge.js") {
-			return sendText(res, 200, "text/javascript; charset=utf-8", CLIENT_BRIDGE_SOURCE, method, {
+			const bridgeBody = config.defaultHallUrl
+				? CLIENT_BRIDGE_SOURCE.replace(
+						'lib.hallURL = proto + "//" + location.host + "/ws";',
+						`lib.hallURL = ${JSON.stringify(config.defaultHallUrl)};`,
+					)
+				: CLIENT_BRIDGE_SOURCE;
+			return sendText(res, 200, "text/javascript; charset=utf-8", bridgeBody, method, {
 				"Cache-Control": "no-cache",
 			});
 		}

@@ -65,7 +65,7 @@ try {
 			const canvas = document.createElement("canvas");
 			canvas.id = "noname-ambient-canvas";
 			canvas.setAttribute("aria-hidden", "true");
-			canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:0.65;";
+			canvas.style.cssText = "position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:0;opacity:0.92;";
 			document.body.prepend(canvas);
 			const ctx = canvas.getContext("2d");
 			if (!ctx) return;
@@ -83,39 +83,110 @@ try {
 			resize();
 			window.addEventListener("resize", resize, { passive: true });
 
-			const count = Math.min(36, Math.max(16, Math.floor((width * height) / 45000)));
-			const particles = Array.from({ length: count }, () => ({
+			const emberCount = Math.min(40, Math.max(20, Math.floor((width * height) / 36000)));
+			const embers = Array.from({ length: emberCount }, () => ({
 				x: Math.random() * width,
 				y: Math.random() * height,
-				r: 0.9 + Math.random() * 2.1,
-				vx: (Math.random() - 0.5) * 0.22,
-				vy: -0.18 - Math.random() * 0.34,
-				a: 0.18 + Math.random() * 0.42,
+				r: 1.4 + Math.random() * 2.8,
+				vx: (Math.random() - 0.5) * 0.35,
+				vy: -0.35 - Math.random() * 0.65,
+				a: 0.3 + Math.random() * 0.55,
 				phase: Math.random() * Math.PI * 2,
 			}));
+
+			const petalCount = Math.min(18, Math.max(8, Math.floor((width * height) / 85000)));
+			const petals = Array.from({ length: petalCount }, () => ({
+				x: Math.random() * width,
+				y: Math.random() * height,
+				w: 5 + Math.random() * 6,
+				h: 3 + Math.random() * 3.5,
+				vx: 0.3 + Math.random() * 0.55,
+				vy: 0.45 + Math.random() * 0.65,
+				rot: Math.random() * Math.PI * 2,
+				vrot: (Math.random() - 0.5) * 0.03,
+				a: 0.28 + Math.random() * 0.38,
+				phase: Math.random() * Math.PI * 2,
+			}));
+
+			const mists = [
+				{ yRatio: 0.78, speed: 0.09, radius: 0.38, alpha: 0.12, offset: 0 },
+				{ yRatio: 0.26, speed: -0.06, radius: 0.34, alpha: 0.09, offset: 2.1 },
+			];
 
 			let rafId = 0;
 			const tick = now => {
 				ctx.clearRect(0, 0, width, height);
 				const t = now * 0.001;
-				for (const p of particles) {
-					p.x += p.vx + Math.sin(t + p.phase) * 0.08;
-					p.y += p.vy;
-					if (p.y < -12) {
-						p.y = height + 12;
-						p.x = Math.random() * width;
-					}
-					if (p.x < -12) p.x = width + 12;
-					if (p.x > width + 12) p.x = -12;
-					const alpha = p.a * (0.65 + 0.35 * Math.sin(t * 1.4 + p.phase));
-					const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 3.2);
-					grad.addColorStop(0, "rgba(255, 224, 150, " + alpha.toFixed(3) + ")");
-					grad.addColorStop(1, "rgba(255, 190, 90, 0)");
+
+				// Breathing warm center aura
+				const auraPulse = 0.09 + 0.05 * Math.sin(t * 0.85);
+				const auraRadius = Math.max(width, height) * (0.36 + 0.04 * Math.sin(t * 0.6));
+				const aura = ctx.createRadialGradient(width * 0.5, height * 0.48, 0, width * 0.5, height * 0.48, auraRadius);
+				aura.addColorStop(0, "rgba(255, 208, 120, " + auraPulse.toFixed(3) + ")");
+				aura.addColorStop(0.55, "rgba(210, 140, 62, " + (auraPulse * 0.35).toFixed(3) + ")");
+				aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+				ctx.fillStyle = aura;
+				ctx.fillRect(0, 0, width, height);
+
+				// Slow drifting mist clouds
+				for (const m of mists) {
+					const mx = width * (0.5 + 0.42 * Math.sin(t * m.speed + m.offset));
+					const my = height * m.yRatio + Math.sin(t * 0.4 + m.offset) * 18;
+					const mr = Math.max(width, height) * m.radius;
+					const grad = ctx.createRadialGradient(mx, my, 0, mx, my, mr);
+					grad.addColorStop(0, "rgba(245, 215, 165, " + m.alpha.toFixed(3) + ")");
+					grad.addColorStop(1, "rgba(245, 215, 165, 0)");
 					ctx.fillStyle = grad;
 					ctx.beginPath();
-					ctx.arc(p.x, p.y, p.r * 3.2, 0, Math.PI * 2);
+					ctx.arc(mx, my, mr, 0, Math.PI * 2);
 					ctx.fill();
 				}
+
+				// Rising golden embers
+				for (const p of embers) {
+					p.x += p.vx + Math.sin(t * 1.1 + p.phase) * 0.25;
+					p.y += p.vy;
+					if (p.y < -18) {
+						p.y = height + 18;
+						p.x = Math.random() * width;
+					}
+					if (p.x < -18) p.x = width + 18;
+					if (p.x > width + 18) p.x = -18;
+					const alpha = p.a * (0.6 + 0.4 * Math.sin(t * 2.1 + p.phase));
+					const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 3.4);
+					grad.addColorStop(0, "rgba(255, 232, 168, " + alpha.toFixed(3) + ")");
+					grad.addColorStop(0.35, "rgba(255, 192, 92, " + (alpha * 0.65).toFixed(3) + ")");
+					grad.addColorStop(1, "rgba(255, 160, 50, 0)");
+					ctx.fillStyle = grad;
+					ctx.beginPath();
+					ctx.arc(p.x, p.y, p.r * 3.4, 0, Math.PI * 2);
+					ctx.fill();
+				}
+
+				// Gently tumbling warm petals
+				for (const pt of petals) {
+					pt.x += pt.vx + Math.sin(t * 0.9 + pt.phase) * 0.35;
+					pt.y += pt.vy;
+					pt.rot += pt.vrot;
+					if (pt.y > height + 24 || pt.x > width + 24) {
+						if (Math.random() < 0.6) {
+							pt.x = Math.random() * width;
+							pt.y = -20;
+						} else {
+							pt.x = -20;
+							pt.y = Math.random() * height * 0.7;
+						}
+					}
+					ctx.save();
+					ctx.translate(pt.x, pt.y);
+					ctx.rotate(pt.rot);
+					ctx.fillStyle = "rgba(255, 210, 185, " + pt.a.toFixed(3) + ")";
+					ctx.beginPath();
+					ctx.ellipse(0, 0, pt.w, pt.h, 0, 0, Math.PI * 2);
+					ctx.fill();
+					ctx.restore();
+				}
+
 				rafId = requestAnimationFrame(tick);
 			};
 
@@ -768,6 +839,14 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 }
 .menu-container.centermenu {
 	z-index: 12;
+}
+#noname-ambient-canvas {
+	position: fixed !important;
+	inset: 0 !important;
+	width: 100vw !important;
+	height: 100vh !important;
+	pointer-events: none !important;
+	z-index: 0 !important;
 }
 `;
 				return sendText(res, 200, "text/css; charset=utf-8", patchedCss, method, {

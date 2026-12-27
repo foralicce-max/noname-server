@@ -202,10 +202,11 @@ public class LocalAssetServer {
     }
 
     public int start() throws IOException {
+        InetAddress loopback = InetAddress.getLoopbackAddress();
         try {
-            serverSocket = new ServerSocket(28080, 50, InetAddress.getByName("127.0.0.1"));
+            serverSocket = new ServerSocket(28080, 50, loopback);
         } catch (IOException e) {
-            serverSocket = new ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"));
+            serverSocket = new ServerSocket(0, 50, loopback);
         }
         port = serverSocket.getLocalPort();
         running = true;

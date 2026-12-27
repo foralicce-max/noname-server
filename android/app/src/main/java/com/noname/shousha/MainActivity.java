@@ -3,9 +3,16 @@ package com.noname.shousha;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
+import android.util.Log;
+import android.view.Gravity;
 import android.view.View;
+import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
@@ -16,27 +23,86 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.EditText;
-
-import java.io.IOException;
+import android.widget.FrameLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
 
 public class MainActivity extends Activity {
+    private static final String TAG = "NonameShousha";
     private WebView webView;
     private LocalAssetServer localServer;
+    private volatile boolean destroyed;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        enterFullscreen();
+        destroyed = false;
 
-        webView = new WebView(this);
-        setContentView(webView);
+        try {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
 
-        WebSettings settings = webView.getSettings();
+            FrameLayout root = new FrameLayout(this);
+            root.setBackgroundColor(Color.parseColor("#2a2420"));
+
+            TextView loading = new TextView(this);
+            loading.setText("正在启动无名杀 · 手杀版...");
+            loading.setTextColor(Color.parseColor("#f2ebe0"));
+            loading.setTextSize(18f);
+            loading.setGravity(Gravity.CENTER);
+            root.addView(loading, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT));
+
+            webView = new WebView(this);
+            webView.setBackgroundColor(Color.parseColor("#2a2420"));
+            root.addView(webView, new FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT));
+
+            // Always call setContentView BEFORE touching WindowInsetsController (prevents NPE on Android 11–16 / HyperOS)
+            setContentView(root);
+            root.post(this::enterFullscreen);
+
+            configureWebView(webView);
+
+            // Start embedded local asset server off the main UI thread (prevents NetworkOnMainThreadException / ANR)
+            new Thread(() -> {
+                try {
+                    LocalAssetServer server = new LocalAssetServer(getApplicationContext().getAssets());
+                    int port = server.start();
+                    if (destroyed) {
+                        server.stop();
+                        return;
+                    }
+                    localServer = server;
+                    runOnUiThread(() -> {
+                        if (!destroyed && webView != null) {
+                            loading.setVisibility(View.GONE);
+                            webView.loadUrl("http://127.0.0.1:" + port + "/");
+                        }
+                    });
+                } catch (Throwable t) {
+                    Log.e(TAG, "Failed to start LocalAssetServer", t);
+                    runOnUiThread(() -> showCrashDialog("内置资源服务启动失败", t));
+                }
+            }, "noname-local-server").start();
+        } catch (Throwable t) {
+            Log.e(TAG, "Startup error in onCreate", t);
+            showCrashDialog("应用启动出错", t);
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void configureWebView(WebView view) {
+        WebSettings settings = view.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setDatabaseEnabled(true);
+        try {
+            settings.setDatabaseEnabled(true);
+        } catch (Throwable ignored) {
+        }
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setUseWideViewPort(true);
         settings.setLoadWithOverviewMode(true);
@@ -47,10 +113,14 @@ public class MainActivity extends Activity {
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
 
-        webView.setWebViewClient(new WebViewClient());
-        webView.setWebChromeClient(new WebChromeClient() {
+        view.setWebViewClient(new WebViewClient());
+        view.setWebChromeClient(new WebChromeClient() {
             @Override
-            public boolean onJsAlert(WebView view, String url, String message, JsResult result) {
+            public boolean onJsAlert(WebView v, String url, String message, JsResult result) {
+                if (isFinishing() || isDestroyed()) {
+                    result.cancel();
+                    return true;
+                }
                 new AlertDialog.Builder(MainActivity.this)
                         .setTitle("无名杀")
                         .setMessage(message)
@@ -61,7 +131,11 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public boolean onJsConfirm(WebView view, String url, String message, JsResult result) {
+            public boolean onJsConfirm(WebView v, String url, String message, JsResult result) {
+                if (isFinishing() || isDestroyed()) {
+                    result.cancel();
+                    return true;
+                }
                 new AlertDialog.Builder(MainActivity.this)
                         .setTitle("无名杀")
                         .setMessage(message)
@@ -73,7 +147,11 @@ public class MainActivity extends Activity {
             }
 
             @Override
-            public boolean onJsPrompt(WebView view, String url, String message, String defaultValue, JsPromptResult result) {
+            public boolean onJsPrompt(WebView v, String url, String message, String defaultValue, JsPromptResult result) {
+                if (isFinishing() || isDestroyed()) {
+                    result.cancel();
+                    return true;
+                }
                 final EditText input = new EditText(MainActivity.this);
                 input.setText(defaultValue == null ? "" : defaultValue);
                 new AlertDialog.Builder(MainActivity.this)
@@ -87,38 +165,70 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+    }
+
+    private void showCrashDialog(String title, Throwable t) {
+        if (isFinishing() || isDestroyed()) return;
+        String detail = Log.getStackTraceString(t);
+        if (detail == null || detail.isEmpty()) {
+            detail = String.valueOf(t);
+        }
+        final String copyText = title + "\n" + detail;
+
+        TextView tv = new TextView(this);
+        tv.setText(copyText);
+        tv.setTextIsSelectable(true);
+        tv.setPadding(36, 24, 36, 24);
+        tv.setTextSize(12f);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.addView(tv);
 
         try {
-            localServer = new LocalAssetServer(getAssets());
-            int port = localServer.start();
-            webView.loadUrl("http://127.0.0.1:" + port + "/");
-        } catch (IOException e) {
             new AlertDialog.Builder(this)
-                    .setTitle("启动失败")
-                    .setMessage("内置资源服务启动失败：" + e.getMessage())
-                    .setPositiveButton("退出", (d, w) -> finish())
+                    .setTitle(title)
+                    .setView(scroll)
+                    .setPositiveButton("复制错误", (d, w) -> {
+                        ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                        if (cm != null) {
+                            cm.setPrimaryClip(ClipData.newPlainText("noname_error", copyText));
+                            Toast.makeText(this, "已复制错误信息", Toast.LENGTH_SHORT).show();
+                        }
+                    })
+                    .setNegativeButton("退出", (d, w) -> finish())
                     .setCancelable(false)
                     .show();
+        } catch (Throwable ignored) {
+            finish();
         }
     }
 
     private void enterFullscreen() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            getWindow().setDecorFitsSystemWindows(false);
-            WindowInsetsController controller = getWindow().getInsetsController();
-            if (controller != null) {
-                controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
-                controller.setSystemBarsBehavior(
-                        WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        try {
+            Window window = getWindow();
+            if (window == null) return;
+            View decor = window.getDecorView();
+            if (decor == null) return;
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                window.setDecorFitsSystemWindows(false);
+                WindowInsetsController controller = window.getInsetsController();
+                if (controller != null) {
+                    controller.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                    controller.setSystemBarsBehavior(
+                            WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                }
+            } else {
+                decor.setSystemUiVisibility(
+                        View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
             }
-        } else {
-            getWindow().getDecorView().setSystemUiVisibility(
-                    View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                    | View.SYSTEM_UI_FLAG_FULLSCREEN
-                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE
-                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
-                    | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        } catch (Throwable t) {
+            Log.w(TAG, "enterFullscreen ignored", t);
         }
     }
 
@@ -142,8 +252,12 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        destroyed = true;
         if (webView != null) {
-            webView.destroy();
+            try {
+                webView.destroy();
+            } catch (Throwable ignored) {
+            }
             webView = null;
         }
         if (localServer != null) {

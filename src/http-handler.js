@@ -631,6 +631,10 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 					Object.assign(parsed, {
 						layout: "nova",
 						card_style: parsed.card_style || "default",
+						image_background:
+							parsed.image_background && parsed.image_background !== "default"
+								? parsed.image_background
+								: "ol_bg",
 						extension_auto_import: true,
 						extensions,
 						extension_十周年UI_enable: true,
@@ -653,6 +657,23 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 				});
 			} catch {
 				return sendText(res, 404, "text/plain; charset=utf-8", "config.json not found", method);
+			}
+		}
+
+		// Fix decadeUI layout.css resetting html background-image with `background:` shorthand
+		if (pathname === `/extension/${DECADE_UI_EXT_NAME}/src/styles/layout.css`) {
+			const layoutCssPath = path.join(config.clientDir, "extension", DECADE_UI_EXT_NAME, "src", "styles", "layout.css");
+			try {
+				const rawCss = await fsp.readFile(layoutCssPath, "utf-8");
+				const patchedCss = rawCss.replace(
+					/(html\s*\{[^}]*?)background\s*:\s*rgb\(\s*60\s*,\s*60\s*,\s*60\s*\)\s*;/i,
+					"$1background-color: rgb(60, 60, 60);",
+				);
+				return sendText(res, 200, "text/css; charset=utf-8", patchedCss, method, {
+					"Cache-Control": "no-cache",
+				});
+			} catch {
+				// fall through to static/CDN handling
 			}
 		}
 

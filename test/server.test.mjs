@@ -255,6 +255,7 @@ test("Shousha UI (decadeUI) defaults, virtual manifest, local Spine, and CDN rou
 	const cfg = await cfgRes.json();
 	assert.equal(cfg.layout, "nova");
 	assert.equal(cfg.card_style, "default");
+	assert.equal(cfg.image_background, "ol_bg");
 	assert.equal(cfg.extension_auto_import, true);
 	assert.ok(Array.isArray(cfg.extensions) && cfg.extensions.includes("十周年UI"));
 	assert.equal(cfg.extension_十周年UI_enable, true);
@@ -262,6 +263,13 @@ test("Shousha UI (decadeUI) defaults, virtual manifest, local Spine, and CDN rou
 	assert.equal(cfg.extension_十周年UI_chupaizhishi, "shousha");
 	assert.equal(cfg.extension_十周年UI_aloneEquip, true);
 	assert.ok(typeof cfg.extension_十周年UI_welcomeVersion === "string" && cfg.extension_十周年UI_welcomeVersion.length > 0);
+
+	// decadeUI layout.css must use background-color instead of shorthand `background:` on html
+	const layoutCssRes = await fetch(`${baseUrl}/extension/${extEnc}/src/styles/layout.css`);
+	assert.equal(layoutCssRes.status, 200);
+	const layoutCss = await layoutCssRes.text();
+	assert.match(layoutCss, /html\s*\{[^}]*background-color:\s*rgb\(60,\s*60,\s*60\);/i);
+	assert.doesNotMatch(layoutCss, /html\s*\{[^}]*(?<!-)background:\s*rgb\(60,\s*60,\s*60\);/i);
 
 	// Extension entry & info.json served locally
 	const entryRes = await fetch(`${baseUrl}/extension/${extEnc}/extension.js`);

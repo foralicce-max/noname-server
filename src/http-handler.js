@@ -947,61 +947,6 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 	pointer-events: none !important;
 	z-index: 0 !important;
 }
-/* noname-server ux: enlarge opening character selection dialog & cards */
-#arena.decadeUI.choose-character > .dialog:not(.prompt):not(.noupdate),
-#arena.decadeUI.choose-character.dui-mobile > .dialog:not(.prompt):not(.noupdate) {
-	left: 5% !important;
-	right: 5% !important;
-	width: 90% !important;
-	max-width: 1320px !important;
-	top: auto !important;
-	bottom: 78px !important;
-	height: min(68vh, calc(100% - 132px)) !important;
-	min-height: min(240px, calc(100% - 132px));
-	margin: 0 auto !important;
-	box-sizing: border-box;
-}
-#arena.decadeUI.choose-character > .dialog:not(.prompt):not(.noupdate) > .content-container {
-	height: 100%;
-	overflow-y: auto;
-	overflow-x: hidden;
-	overscroll-behavior: contain;
-	-webkit-overflow-scrolling: touch;
-	scrollbar-width: thin;
-}
-#arena.decadeUI.choose-character > .dialog .buttons > .button.character.decadeUI,
-#arena.decadeUI.choose-character > .dialog .buttons > .button.character {
-	width: 112px;
-	height: 149px;
-	margin: 8px;
-	transition: transform 0.16s ease, filter 0.16s ease;
-}
-#arena.decadeUI.choose-character > .dialog .buttons.smallzoom > .button.character {
-	zoom: 0.88;
-}
-#arena.decadeUI.choose-character[data-outcrop-skin="shizhounian"] > .dialog .button.character > .character.has-outcrop {
-	height: 106.67%;
-}
-#arena.decadeUI.choose-character[data-outcrop-skin="shousha"] > .dialog .button.character > .character.has-outcrop {
-	height: 116.67%;
-}
-#arena.decadeUI.choose-character > .dialog .buttons > .button.character:not(.unselectable):hover {
-	transform: translateY(-3px) scale(1.03);
-	filter: brightness(1.08);
-	z-index: 4;
-}
-#arena.decadeUI.choose-character > .dialog .buttons > .button.character.selected {
-	transform: translateY(-3px) scale(1.04);
-	z-index: 5;
-}
-@media (max-height: 520px) {
-	#arena.decadeUI.choose-character > .dialog .buttons > .button.character.decadeUI,
-	#arena.decadeUI.choose-character > .dialog .buttons > .button.character {
-		width: 96px;
-		height: 128px;
-		margin: 5px;
-	}
-}
 `;
 				return sendText(res, 200, "text/css; charset=utf-8", patchedCss, method, {
 					"Cache-Control": "no-cache",

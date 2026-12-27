@@ -5,12 +5,8 @@
 
 ---
 
-## 网页版（已部署 `noname-server-00011-2fb`）
+## 网页版（待部署）
 
-- **放大开局选将框并优化十周年 UI 交互体验**（仅网页端，已上线 `noname-server-00011-2fb`）：
-  - 根因：`decadeUI` 的 `overrides/ui/update.js` 在桌面端将所有弹窗高度限制为 `45vh`，且 `layout.css` 将武将按钮固定为 `90px × 120px`（`.smallzoom` 更缩小至 `zoom: 0.7`）。
-  - 优化：在 `src/http-handler.js` 的 `layout.css` 补丁中放宽 `#arena.decadeUI.choose-character > .dialog`（宽度 `90%`、上限 `1320px`，高度 `min(68vh, calc(100% - 132px))` 并启用平滑滚动）；将选将按钮放大至 `112px × 149px`（横屏矮屏 `max-height: 520px` 下自适应为 `96px × 128px`，`.smallzoom` 调整为 `0.88`）；按比例同步缩放 `shizhounian`（`106.67%`）与 `shousha`（`116.67%`）露头高度；增加悬浮/选中微抬升与亮度反馈（`transform`/`filter`）。
-  - [test/server.test.mjs](test/server.test.mjs) 已新增对应 CSS 补丁断言（8/8 通过）。
 - 接入千幻聆音 4.16.1.10，支持武将资料、皮肤与台词页。增加校验安装、只读资源查询及十周年 UI 特效兼容。背景动画延至对局界面就绪后加载，减少扩展初始化阶段的绘制开销。
 - 已安装客户端可用 `npm run setup:qhly` 增量安装。上游未附带整套武将皮肤和配音。
 

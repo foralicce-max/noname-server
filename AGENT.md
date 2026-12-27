@@ -28,7 +28,7 @@
   - 联机状态与指引面板：`https://noname-server-xwbycsdhia-uw.a.run.app/panel`
   - 推荐联机地址：`wss://noname-server-xwbycsdhia-uw.a.run.app/ws`
   - 兼容根路径联机地址：`wss://noname-server-xwbycsdhia-uw.a.run.app`
-- **Cloud Run 当前最新修订**：`noname-server-00011-2fb`（已包含 `千幻聆音 4.16.1.10`、联机房间点击修复、`gzip` 压缩 + `ETag`/`304` 缓存、**网页端开局选将框放大与十周年 UI 交互优化**）
+- **Cloud Run 当前最新修订**：`noname-server-00010-z7g`（已包含 `千幻聆音 4.16.1.10`、联机房间点击修复、`gzip` 压缩 + `ETag`/`304` 缓存）
   - 实测效果：`index.html` `30.6 KB → 4.5 KB`（-85%），`千幻聆音/extension/content.js` `726.8 KB → 116.6 KB`（-84%），二次协商 `304` `0 B / 89 ms`。
 - **注意**：`/healthz` 在 Cloud Run 线上可能被平台保留路径拦截返回 `404`，线上存活检查请用 `/api/status`。
 - **Starter Tier 部署约束（务必遵守）**：
@@ -124,7 +124,6 @@ noname-server/
    - `html { background: rgb(60, 60, 60); }` → `background-color: rgb(60, 60, 60);`（保留背景图）。
    - **联机房间点击修复（`183558c`）**：此前全局对 `#arena.decadeUI > .dialog.prompt` 设 `pointer-events: none` 误伤了联机房间列表 `ui.roombase`（实际类名含 `.prompt.fullwidth.fullheight.fixed.scroll1.scroll2.noupdate`，房间项为 `.pointerdiv`）。现已改为仅对 `:not(.fullheight)` 禁用点击穿透，显式放行 `.dialog.fullwidth.fullheight.fixed.noupdate` 及其 `.pointerdiv` 的 `pointer-events: auto`，并将 `.menu-container.centermenu` 的 `z-index` 提至 `14`。
    - 锁定 `#noname-ambient-canvas` 为 `position: fixed !important; inset: 0 !important; pointer-events: none !important; z-index: 0 !important;`。
-   - **开局选将框放大与交互优化（仅网页端，已部署 `noname-server-00011-2fb`）**：放宽 `#arena.decadeUI.choose-character > .dialog:not(.prompt):not(.noupdate)` 至宽度 `90%`（上限 `1320px`）、高度 `min(68vh, calc(100% - 132px))`；放大选将卡至 `112px × 149px`（矮屏 `96px × 128px`，`.smallzoom` `0.88`）；按比例缩放露头高度（`106.67%` / `116.67%`）并增加悬浮/选中微抬升反馈。
 7. **`/_server/client-bridge.js`**：
    - 自动将 `lib.hallURL` 设为当前服务器 WebSocket 地址（或 `config.defaultHallUrl`——Windows 桌面版/Android 均指向 `wss://noname-server-xwbycsdhia-uw.a.run.app/ws`）。
    - 动态氛围层在 `lib.arenaReady` 后挂载（`setTimeout(..., 0)`），可通过 `localStorage.setItem("noname_server_ambient_bg", "off")` 关闭。

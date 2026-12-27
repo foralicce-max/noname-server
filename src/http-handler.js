@@ -2,9 +2,15 @@ import fs from "node:fs";
 import fsp from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import zlib from "node:zlib";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const panelDir = path.join(__dirname, "panel");
+const COMPRESSIBLE_EXTS = new Set([".html", ".htm", ".js", ".mjs", ".cjs", ".ts", ".css", ".json", ".svg", ".txt", ".md"]);
+const MIN_GZIP_BYTES = 1024;
+const MAX_GZIP_SOURCE_BYTES = 4 * 1024 * 1024;
+const MAX_GZIP_CACHE_ENTRIES = 128;
+const gzipCache = new Map();
 
 const MIME_TYPES = {
 	".html": "text/html; charset=utf-8",
@@ -225,14 +231,25 @@ function sendJson(res, statusCode, payload, method = "GET") {
 }
 
 function sendText(res, statusCode, contentType, body, method = "GET", extraHeaders = {}) {
-	const buf = Buffer.isBuffer(body) ? body : Buffer.from(body, "utf-8");
-	res.writeHead(statusCode, {
+	const raw = Buffer.isBuffer(body) ? body : Buffer.from(body, "utf-8");
+	const canCompress =
+		raw.length >= MIN_GZIP_BYTES &&
+		raw.length <= MAX_GZIP_SOURCE_BYTES &&
+		acceptsGzip(res.req) &&
+		/(text\/|application\/json|image\/svg\+xml)/i.test(contentType);
+	const out = canCompress ? zlib.gzipSync(raw, { level: 6 }) : raw;
+	const headers = {
 		"Content-Type": contentType,
 		"X-Content-Type-Options": "nosniff",
-		"Content-Length": buf.length,
+		"Content-Length": out.length,
 		...extraHeaders,
-	});
-	res.end(method === "HEAD" ? undefined : buf);
+	};
+	if (canCompress) {
+		headers["Content-Encoding"] = "gzip";
+		headers.Vary = "Accept-Encoding";
+	}
+	res.writeHead(statusCode, headers);
+	res.end(method === "HEAD" ? undefined : out);
 }
 
 function fsSuccess(res, data, method = "GET") {
@@ -284,13 +301,18 @@ function isOptionalAssetPath(segments) {
 	return segments.length > 0 && OPTIONAL_ASSET_DIRS.has(segments[0]);
 }
 
+function acceptsGzip(req) {
+	const enc = req?.headers?.["accept-encoding"];
+	return typeof enc === "string" && /\bgzip\b/i.test(enc);
+}
+
 function getCacheHeader(ext, relPath) {
 	if (ext === ".html" || relPath === "service-worker.js") return "no-cache";
 	if ([".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".mp3", ".ogg", ".wav", ".m4a", ".mp4", ".webm"].includes(ext)) {
 		return "public, max-age=86400";
 	}
 	if ([".js", ".mjs", ".css", ".woff", ".woff2", ".ttf", ".otf"].includes(ext)) {
-		return "public, max-age=3600";
+		return "public, max-age=86400";
 	}
 	return "public, max-age=300";
 }
@@ -358,9 +380,57 @@ async function serveFile(res, filePath, method, { contentType, cacheControl = "n
 	}
 
 	const ext = path.extname(filePath).toLowerCase();
+	const etag = `W/"${stat.size}-${Math.floor(stat.mtimeMs)}"`;
+	const ifNoneMatch = res.req?.headers?.["if-none-match"];
+	if (typeof ifNoneMatch === "string" && ifNoneMatch === etag) {
+		res.writeHead(304, {
+			ETag: etag,
+			"Cache-Control": cacheControl,
+			"X-Content-Type-Options": "nosniff",
+			...extraHeaders,
+		});
+		res.end();
+		return true;
+	}
+
+	const canGzip =
+		COMPRESSIBLE_EXTS.has(ext) &&
+		stat.size >= MIN_GZIP_BYTES &&
+		stat.size <= MAX_GZIP_SOURCE_BYTES &&
+		acceptsGzip(res.req);
+
+	if (canGzip) {
+		let entry = gzipCache.get(filePath);
+		if (!entry || entry.size !== stat.size || entry.mtimeMs !== stat.mtimeMs) {
+			const raw = await fsp.readFile(filePath);
+			const gz = await new Promise((resolve, reject) => {
+				zlib.gzip(raw, { level: 6 }, (err, out) => (err ? reject(err) : resolve(out)));
+			});
+			entry = { size: stat.size, mtimeMs: stat.mtimeMs, gz };
+			if (gzipCache.size >= MAX_GZIP_CACHE_ENTRIES) {
+				const oldestKey = gzipCache.keys().next().value;
+				if (oldestKey !== undefined) gzipCache.delete(oldestKey);
+			}
+			gzipCache.set(filePath, entry);
+		}
+		res.writeHead(200, {
+			"Content-Type": contentType || MIME_TYPES[ext] || "application/octet-stream",
+			"Content-Length": entry.gz.length,
+			"Content-Encoding": "gzip",
+			Vary: "Accept-Encoding",
+			ETag: etag,
+			"Cache-Control": cacheControl,
+			"X-Content-Type-Options": "nosniff",
+			...extraHeaders,
+		});
+		res.end(method === "HEAD" ? undefined : entry.gz);
+		return true;
+	}
+
 	const headers = {
 		"Content-Type": contentType || MIME_TYPES[ext] || "application/octet-stream",
 		"Content-Length": stat.size,
+		ETag: etag,
 		"Cache-Control": cacheControl,
 		"X-Content-Type-Options": "nosniff",
 		...extraHeaders,

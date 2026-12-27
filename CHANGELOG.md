@@ -48,6 +48,9 @@
 
 ## 网页版与联机服务端（`noname-server`）
 
+- **`perf(http)`**（2026-12-27，修订 `noname-server-00010-z7g`）— **新增 `gzip` 压缩与 `ETag`/`304` 协商缓存**：
+  - `src/http-handler.js` 对文本静态资源（JS/CSS/HTML/JSON/SVG 等 ≥ 1 KB）自动启用 `gzip` 压缩（带 128 项内存缓存），支持弱 `ETag` / `If-None-Match` → `304 Not Modified`，并将 JS/CSS/字体缓存有效期由 `1h` 提升至 `24h`。
+  - 线上实测：`index.html` 从 `30.6 KB` 降至 `4.5 KB`（-85%），`千幻聆音/extension/content.js` 从 `726.8 KB` 降至 `116.6 KB`（-84%），二次协商 `304` 为 `0 B` / `89 ms`。
 - **`58de30f`**（2026-12-27）— **修复网页版 Cloud Run 部署白屏（`.pnpm/*/dist/` 404）**：
   - 根因：`cdc4013` 在 [.gcloudignore](.gcloudignore) 中加入了未锚定根目录的 `dist/`，导致修订 `noname-server-00007-b9x` 部署时 `gcloud` 递归忽略了 `public/noname/node_modules/.pnpm/*/node_modules/*/dist/`（`vue`、`dedent`、`pinyin-pro`、`codemirror`），造成网页端加载 404 且 `/vue` 回退至占位 stub，停留在空白粒子画布。
   - 修复：将 `.gcloudignore` 中的 `dist/` 改为 `/dist/` 仅排除仓库根目录，重新拉取客户端并部署 Cloud Run 修订 `noname-server-00008-pfj`。

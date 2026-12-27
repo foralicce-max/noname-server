@@ -231,6 +231,11 @@ test("read-only FS endpoints, write rejection, path traversal guard, and CDN red
 	});
 	assert.equal(rawTraversalStatus, 403);
 
+	// Default background is served locally (no CDN delay)
+	const bgRes = await fetch(`${baseUrl}/image/background/ol_bg.jpg`, { redirect: "manual" });
+	assert.equal(bgRes.status, 200);
+	assert.match(bgRes.headers.get("content-type") || "", /image\/jpeg/);
+
 	// Heavy asset redirects to jsDelivr CDN
 	const cdnRes = await fetch(`${baseUrl}/image/character/caocao.jpg`, { redirect: "manual" });
 	assert.equal(cdnRes.status, 302);

@@ -139,6 +139,28 @@ async function main() {
 			throw new Error("Extracted archive does not contain index.html at root.");
 		}
 
+		if (mode === "core") {
+			const defaultBgs = [
+				"ol_bg.jpg",
+				"shengshi_bg.jpg",
+				"taoyuan_bg.jpg",
+				"xinsha_bg.jpg",
+				"zhanhuo_bg.jpg",
+				"zhulin_bg.jpg",
+			];
+			const bgDir = path.join(stageDir, "image", "background");
+			await fsp.mkdir(bgDir, { recursive: true });
+			console.log(`正在缓存 ${defaultBgs.length} 张默认背景图到本地...`);
+			for (const bg of defaultBgs) {
+				const bgUrl = `https://cdn.jsdelivr.net/gh/libnoname/noname@${version}/apps/core/image/background/${bg}`;
+				try {
+					await downloadFile(bgUrl, path.join(bgDir, bg));
+				} catch (err) {
+					console.warn(`[fetch-client] 背景图跳过 (${bg}):`, err.message || err);
+				}
+			}
+		}
+
 		const meta = {
 			version,
 			mode,

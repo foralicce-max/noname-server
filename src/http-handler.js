@@ -55,6 +55,88 @@ const CLIENT_BRIDGE_SOURCE = `try {
 } catch (err) {
 	console.warn("[noname-server] 默认联机地址初始化跳过:", err);
 }
+
+try {
+	const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+	const disabled = localStorage.getItem("noname_server_ambient_bg") === "off";
+	if (!reduced && !disabled && !document.getElementById("noname-ambient-canvas")) {
+		const mountAmbient = () => {
+			if (!document.body || document.getElementById("noname-ambient-canvas")) return;
+			const canvas = document.createElement("canvas");
+			canvas.id = "noname-ambient-canvas";
+			canvas.setAttribute("aria-hidden", "true");
+			canvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0;opacity:0.65;";
+			document.body.prepend(canvas);
+			const ctx = canvas.getContext("2d");
+			if (!ctx) return;
+
+			let width = 0;
+			let height = 0;
+			const resize = () => {
+				const dpr = Math.min(window.devicePixelRatio || 1, 2);
+				width = window.innerWidth;
+				height = window.innerHeight;
+				canvas.width = Math.max(1, Math.floor(width * dpr));
+				canvas.height = Math.max(1, Math.floor(height * dpr));
+				ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			};
+			resize();
+			window.addEventListener("resize", resize, { passive: true });
+
+			const count = Math.min(36, Math.max(16, Math.floor((width * height) / 45000)));
+			const particles = Array.from({ length: count }, () => ({
+				x: Math.random() * width,
+				y: Math.random() * height,
+				r: 0.9 + Math.random() * 2.1,
+				vx: (Math.random() - 0.5) * 0.22,
+				vy: -0.18 - Math.random() * 0.34,
+				a: 0.18 + Math.random() * 0.42,
+				phase: Math.random() * Math.PI * 2,
+			}));
+
+			let rafId = 0;
+			const tick = now => {
+				ctx.clearRect(0, 0, width, height);
+				const t = now * 0.001;
+				for (const p of particles) {
+					p.x += p.vx + Math.sin(t + p.phase) * 0.08;
+					p.y += p.vy;
+					if (p.y < -12) {
+						p.y = height + 12;
+						p.x = Math.random() * width;
+					}
+					if (p.x < -12) p.x = width + 12;
+					if (p.x > width + 12) p.x = -12;
+					const alpha = p.a * (0.65 + 0.35 * Math.sin(t * 1.4 + p.phase));
+					const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 3.2);
+					grad.addColorStop(0, "rgba(255, 224, 150, " + alpha.toFixed(3) + ")");
+					grad.addColorStop(1, "rgba(255, 190, 90, 0)");
+					ctx.fillStyle = grad;
+					ctx.beginPath();
+					ctx.arc(p.x, p.y, p.r * 3.2, 0, Math.PI * 2);
+					ctx.fill();
+				}
+				rafId = requestAnimationFrame(tick);
+			};
+
+			document.addEventListener("visibilitychange", () => {
+				if (document.hidden) {
+					cancelAnimationFrame(rafId);
+				} else {
+					rafId = requestAnimationFrame(tick);
+				}
+			});
+			rafId = requestAnimationFrame(tick);
+		};
+		if (document.readyState === "loading") {
+			document.addEventListener("DOMContentLoaded", mountAmbient, { once: true });
+		} else {
+			mountAmbient();
+		}
+	}
+} catch (err) {
+	console.warn("[noname-server] 动态氛围背景初始化跳过:", err);
+}
 `;
 
 function sendJson(res, statusCode, payload, method = "GET") {

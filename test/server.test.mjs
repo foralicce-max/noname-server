@@ -245,6 +245,13 @@ test("read-only FS endpoints, write rejection, path traversal guard, and CDN red
 		cdnRes.headers.get("location"),
 		"https://cdn.jsdelivr.net/gh/libnoname/noname@v1.11.7/apps/core/image/character/caocao.jpg",
 	);
+
+	// Removed/unknown extensions return 404 immediately instead of 302 to core CDN
+	const removedExtRes = await fetch(`${baseUrl}/extension/${encodeURIComponent("千幻聆音")}/info.json`, {
+		redirect: "manual",
+	});
+	assert.equal(removedExtRes.status, 404);
+	assert.equal(removedExtRes.headers.get("location"), null);
 });
 
 test("Shousha UI (decadeUI) defaults, virtual manifest, local Spine, and CDN routing work", async () => {

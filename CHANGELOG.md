@@ -54,6 +54,9 @@
 
 ## 网页版与联机服务端（`noname-server`）
 
+- **`fix(http)`**（2026-12-27，修订 `noname-server-00016-tlx`）— **阻止已删除/未知扩展 `302` 跳转游戏核心 CDN**：
+  - 排查 Cloud Run 日志发现：客户端本地缓存仍引用已移除的 `千幻聆音` 时，`/extension/千幻聆音/info.json` 被 `redirectToCdn` 误重定向至 `cdn.jsdelivr.net`（增加等待超时）。
+  - 修复：在 `src/http-handler.js` 中对非 `十周年UI` 的缺失 `extension/*` 直接返回 `404`（无重定向），并补充 [test/server.test.mjs](test/server.test.mjs) 断言（**7/7 通过**）。
 - **`chore(web)`**（2026-12-27，修订 `noname-server-00015-976`）— **移除网页端 `千幻聆音`（减重 105 MB / 1,161 个文件）**：
   - 删除 `public/noname/extension/千幻聆音/`，从 `src/http-handler.js` 移除 `千幻聆音` 自动启用、`qhly/` 路径别名与 CDN 屏蔽逻辑，并将 `package.json` 的 `setup:web` / `setup:web:full` 改为默认不安装 `千幻聆音`（未改动 Android 工程）。
   - 线上验证：`/getFileList?dir=extension` 与 `/game/config.json` 仅保留 `["十周年UI"]`，部署耗时明显缩短。

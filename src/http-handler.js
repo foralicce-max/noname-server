@@ -620,6 +620,9 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 			return true;
 		}
 
+		if (segments[0] === "extension") {
+			return false;
+		}
 		if (!config.assetCdnBase || segments.length === 0 || !isOptionalAssetPath(segments)) {
 			return false;
 		}

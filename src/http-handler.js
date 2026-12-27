@@ -743,14 +743,33 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 		}
 
 		// Fix decadeUI layout.css resetting html background-image with `background:` shorthand
+		// and prevent empty .dialog.prompt overlays from blocking clicks on online room-creation menus.
 		if (pathname === `/extension/${DECADE_UI_EXT_NAME}/src/styles/layout.css`) {
 			const layoutCssPath = path.join(config.clientDir, "extension", DECADE_UI_EXT_NAME, "src", "styles", "layout.css");
 			try {
 				const rawCss = await fsp.readFile(layoutCssPath, "utf-8");
-				const patchedCss = rawCss.replace(
-					/(html\s*\{[^}]*?)background\s*:\s*rgb\(\s*60\s*,\s*60\s*,\s*60\s*\)\s*;/i,
-					"$1background-color: rgb(60, 60, 60);",
-				);
+				const patchedCss =
+					rawCss.replace(
+						/(html\s*\{[^}]*?)background\s*:\s*rgb\(\s*60\s*,\s*60\s*,\s*60\s*\)\s*;/i,
+						"$1background-color: rgb(60, 60, 60);",
+					) +
+					`
+/* noname-server fix: empty prompt overlays must not block room-creation / menu clicks */
+#arena.decadeUI > .dialog.prompt,
+#arena.decadeUI > .dialog.prompt > .content-container,
+#arena.decadeUI > .dialog.prompt > .content-container > .content {
+	pointer-events: none;
+}
+#arena.decadeUI > .dialog.prompt .button,
+#arena.decadeUI > .dialog.prompt button,
+#arena.decadeUI > .dialog.prompt a,
+#arena.decadeUI > .dialog.prompt input {
+	pointer-events: auto;
+}
+.menu-container.centermenu {
+	z-index: 12;
+}
+`;
 				return sendText(res, 200, "text/css; charset=utf-8", patchedCss, method, {
 					"Cache-Control": "no-cache",
 				});

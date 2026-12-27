@@ -275,6 +275,8 @@ test("Shousha UI (decadeUI) defaults, virtual manifest, local Spine, and CDN rou
 	const layoutCss = await layoutCssRes.text();
 	assert.match(layoutCss, /html\s*\{[^}]*background-color:\s*rgb\(60,\s*60,\s*60\);/i);
 	assert.doesNotMatch(layoutCss, /html\s*\{[^}]*(?<!-)background:\s*rgb\(60,\s*60,\s*60\);/i);
+	assert.match(layoutCss, /#arena\.decadeUI\s*>\s*\.dialog\.prompt[\s\S]*pointer-events:\s*none;/i);
+	assert.match(layoutCss, /\.menu-container\.centermenu\s*\{[^}]*z-index:\s*12;/i);
 
 	// Extension entry & info.json served locally
 	const entryRes = await fetch(`${baseUrl}/extension/${extEnc}/extension.js`);

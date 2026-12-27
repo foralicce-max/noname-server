@@ -5,7 +5,7 @@
 deploy/
 android/
 desktop/
-dist/
+/dist/
 test/
 scripts/
 README.md

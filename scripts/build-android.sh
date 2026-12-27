@@ -121,6 +121,9 @@ fi
 if [[ -f "${ASSETS_WWW}/extension/十周年UI/.decadeui-manifest.json" ]]; then
   mv "${ASSETS_WWW}/extension/十周年UI/.decadeui-manifest.json" "${ASSETS_WWW}/extension/十周年UI/decadeui-manifest.json"
 fi
+if [[ -f "${ASSETS_WWW}/extension/千幻聆音/.web-version" ]]; then
+  mv "${ASSETS_WWW}/extension/千幻聆音/.web-version" "${ASSETS_WWW}/extension/千幻聆音/web-version"
+fi
 if [[ -f "${ASSETS_WWW}/.noname-bundle.json" ]]; then
   mv "${ASSETS_WWW}/.noname-bundle.json" "${ASSETS_WWW}/noname-bundle.json"
 fi

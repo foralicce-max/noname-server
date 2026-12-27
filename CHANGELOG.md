@@ -12,6 +12,12 @@
 
 ## Android 离线版（`com.noname.shousha`）
 
+### `v1.11.7-shousha.7`（`versionCode 11113`）— 2026-12-27
+- **三包统一更新至最新版本**（安卓全量离线版 `noname-shousha-v1.11.7.apk`、安卓精简小包版 `noname-shousha-v1.11.7-core.apk`、Windows 电脑免安装便携版 `noname-shousha-v1.11.7-win-x64.zip`）：
+  - 全量/精简构建工作流（[build-android.yml](.github/workflows/build-android.yml)、[build-desktop.yml](.github/workflows/build-desktop.yml)）统一改用 `setup:web` / `setup:web:full`，三包均内置 **`十周年UI`** 与 **`千幻聆音 4.16.1.10`**（不含商业皮肤包素材）。
+  - 安卓端补齐 `千幻聆音` 支持：[scripts/build-android.sh](scripts/build-android.sh) 重命名 `.web-version` → `web-version` 避免被 `aapt2` 忽略；[LocalAssetServer.java](android/app/src/main/java/com/noname/shousha/LocalAssetServer.java) 自动启用 `千幻聆音`、解析 `qhly/` Spine 别名并屏蔽其向游戏 CDN 请求。
+  - Windows 电脑版与网页端同步包含 `gzip` 压缩、`ETag`/`304` 协商缓存与联机房间点击修复。
+
 ### `v1.11.7-shousha.6`（`versionCode 11112`）— 2026-12-27
 - **修复网页版与安卓版十周年 UI 联机房间点不进去的 bug**：
   - 根因：此前 `fc94747` 为防止空提示框遮挡「创建房间」弹窗，对 `#arena.decadeUI > .dialog.prompt` 全局设置了 `pointer-events: none;`，仅放行 `.button`/`button`/`a`/`input`。而联机房间列表 `ui.roombase`（`.dialog.prompt.fullwidth.fullheight.fixed.scroll1.scroll2.noupdate`）在初始化时同样被 `decadeUI` 加上了 `.prompt` 类，且房间条目为 `<div class="popup text pointerdiv">`，导致继承 `pointer-events: none` 后所有房间无法点击进入。

@@ -43,15 +43,15 @@ jobs:
           yes | "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
           "${SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
 
-      - name: Fetch Noname client and Shousha UI (decadeUI)
+      - name: Fetch Noname client, Shousha UI (decadeUI) and 千幻聆音
         env:
           BUILD_MODE: ${{ github.event.inputs.mode || 'full' }}
         run: |
           echo "打包模式: ${BUILD_MODE}"
           if [[ "${BUILD_MODE}" == "full" ]]; then
-            npm run setup:client:full
+            npm run setup:web:full
           else
-            npm run setup:client
+            npm run setup:web
           fi
           df -h
 
@@ -67,17 +67,17 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
-            TAG="v1.11.7-shousha.6"
+            TAG="v1.11.7-shousha.7"
           fi
           if [[ "${BUILD_MODE}" == "full" ]]; then
             ASSET_NAME="noname-shousha-v1.11.7.apk"
-            TITLE="无名杀 · 手杀版 ${TAG} (Android 全量离线版)"
-            NOTES="全量离线包：完整内置无名杀 v1.11.7 所有武将立绘、卡牌贴图、背景图、语音音效、手杀 UI (zziyoo/decadeUI) 皮肤/字体/骨骼动画；进程内加载（无 TCP 端口，不会无法连接），断网开箱即玩单机，联网可直连联机大厅。"
+            TITLE="无名杀 · 手杀版 ${TAG} (全量离线版 + 精简版 + 电脑版)"
+            NOTES="已同步最新网页端与扩展更新：内置无名杀 v1.11.7、手杀 UI (zziyoo/decadeUI)、千幻聆音 4.16.1.10、联机房间点击修复与进程内加载。\n\n包含三包：\n- noname-shousha-v1.11.7.apk（安卓全量离线版）\n- noname-shousha-v1.11.7-core.apk（安卓精简小包版）\n- noname-shousha-v1.11.7-win-x64.zip（Windows 电脑免安装便携版）"
           else
             ASSET_NAME="noname-shousha-v1.11.7-core.apk"
             cp "dist/noname-shousha-v1.11.7.apk" "dist/${ASSET_NAME}"
-            TITLE="无名杀 · 手杀版 ${TAG} (Android 精简版)"
-            NOTES="精简版：内置无名杀 v1.11.7 核心引擎、6 张默认背景图与手杀 UI 骨骼动画，其余资源首次联网自动代理缓存到本地。"
+            TITLE="无名杀 · 手杀版 ${TAG} (全量离线版 + 精简版 + 电脑版)"
+            NOTES="已同步最新网页端与扩展更新：内置无名杀 v1.11.7、手杀 UI (zziyoo/decadeUI)、千幻聆音 4.16.1.10、联机房间点击修复与进程内加载。"
           fi
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
             --title "$TITLE" \

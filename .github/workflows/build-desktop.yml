@@ -14,7 +14,7 @@ on:
       tag:
         description: "要上传到的 Release 标签"
         required: false
-        default: "v1.11.7-shousha.6"
+        default: "v1.11.7-shousha.7"
         type: string
 
 permissions:
@@ -35,14 +35,14 @@ jobs:
       - name: Install runtime dependency (ws)
         run: npm install --omit=dev
 
-      - name: Fetch Noname client and Shousha UI (decadeUI)
+      - name: Fetch Noname client, Shousha UI (decadeUI) and 千幻聆音
         env:
           BUILD_MODE: ${{ github.event.inputs.mode || 'core' }}
         run: |
           if [[ "${BUILD_MODE}" == "full" ]]; then
-            npm run setup:client:full
+            npm run setup:web:full
           else
-            npm run setup:client
+            npm run setup:web
           fi
           df -h
 
@@ -85,9 +85,9 @@ jobs:
       - name: Upload to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.inputs.tag || 'v1.11.7-shousha.6' }}
+          TAG: ${{ github.event.inputs.tag || 'v1.11.7-shousha.7' }}
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
-            --title "无名杀 · 手杀版 ${TAG}" \
-            --notes "包含 Android APK 与 Windows 电脑版客户端。"
+            --title "无名杀 · 手杀版 ${TAG} (全量离线版 + 精简版 + 电脑版)" \
+            --notes "已同步最新网页端与扩展更新：内置无名杀 v1.11.7、手杀 UI (zziyoo/decadeUI)、千幻聆音 4.16.1.10、联机房间点击修复与 gzip/ETag 优化。"
           gh release upload "$TAG" "dist/${ZIP_NAME}" --clobber

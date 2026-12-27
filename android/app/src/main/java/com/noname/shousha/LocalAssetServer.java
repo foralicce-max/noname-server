@@ -42,6 +42,7 @@ public class LocalAssetServer {
 
     private static final String ASSET_ROOT = "www";
     private static final String DECADE_UI_NAME = "十周年UI";
+    private static final String QHLY_NAME = "千幻聆音";
     private static final String NONAME_VERSION = "v1.11.7";
     private static final String DECADE_UI_REF = "31182847b16f820ab1cb738feeb0957459e5c99e";
     private static final String CORE_CDN_BASE =
@@ -392,6 +393,25 @@ public class LocalAssetServer {
             obj.put("extension_十周年UI_chupaizhishi", "shousha");
             obj.put("extension_十周年UI_aloneEquip", true);
             obj.put("extension_十周年UI_welcomeVersion", decadeUiVersion);
+            String qhlyBase = ASSET_ROOT + "/extension/" + QHLY_NAME + "/";
+            if (assetFileExists(qhlyBase + "extension.js")
+                    && assetFileExists(qhlyBase + "info.json")
+                    && assetFileExists(qhlyBase + "web-version")) {
+                boolean hasQhly = false;
+                for (int i = 0; i < exts.length(); i++) {
+                    if (QHLY_NAME.equals(exts.optString(i))) {
+                        hasQhly = true;
+                        break;
+                    }
+                }
+                if (!hasQhly) exts.put(QHLY_NAME);
+                obj.put("extensions", exts);
+                obj.put("extension_千幻聆音_enable", true);
+                if (!obj.has("qhly_skinButton")) obj.put("qhly_skinButton", true);
+                if (!obj.has("extension_千幻聆音_qhly_skinButton")) {
+                    obj.put("extension_千幻聆音_qhly_skinButton", obj.optBoolean("qhly_skinButton", true));
+                }
+            }
             return jsonResponse(200, "OK", obj.toString());
         } catch (Exception e) {
             return textResponse(404, "Not Found", "text/plain", "config.json not found");
@@ -496,6 +516,9 @@ public class LocalAssetServer {
 
     private WebResourceResponse proxyCdnWithCache(List<String> segments, String assetPath, String method) {
         if (segments.isEmpty()) return null;
+        if (segments.size() >= 2 && "extension".equals(segments.get(0)) && QHLY_NAME.equals(segments.get(1))) {
+            return null;
+        }
         String cdnUrl;
         if (segments.size() > 2 && "extension".equals(segments.get(0)) && DECADE_UI_NAME.equals(segments.get(1))) {
             cdnUrl = DECADE_CDN_BASE + "/" + encodePath(segments.subList(2, segments.size()));
@@ -749,6 +772,16 @@ public class LocalAssetServer {
                 if (!isPnpm) return null;
             }
             out.add(seg);
+        }
+        // decadeUI prefixes Spine names with its own animation directory.
+        // Resolve the adapter's alias only after normal path validation.
+        if (out.size() == 6
+                && "extension".equals(out.get(0))
+                && DECADE_UI_NAME.equals(out.get(1))
+                && "assets".equals(out.get(2))
+                && "animation".equals(out.get(3))
+                && "qhly".equals(out.get(4))) {
+            return Arrays.asList("extension", QHLY_NAME, "assets", out.get(5));
         }
         return out;
     }

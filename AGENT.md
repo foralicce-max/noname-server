@@ -129,11 +129,12 @@ noname-server/
 
 ### 5.3 Android 离线 APK 打包踩坑点
 
-- 千幻聆音适配针对网页只读接口。原生端使用原有 `setup:client` 系列任务，在干净客户端目录打包，避免带入网页适配版。
-- **包名与版本**：`com.noname.shousha`，当前 `versionCode="11112"`、`versionName="1.11.7-shousha.6"`（`minSdk 24`，`targetSdk 35`，`sensorLandscape`，Actions 默认打包 `full` 全量离线资源）。
+- 千幻聆音适配（`v1.11.7-shousha.7`）：Android `LocalAssetServer.java` 与 Windows Electron 内置服务均已兼容该只读适配（`setup:web` / `setup:web:full`），自动启用并解析 `qhly/` Spine 别名。
+- **包名与版本**：`com.noname.shousha`，当前 `versionCode="11113"`、`versionName="1.11.7-shousha.7"`（`minSdk 24`，`targetSdk 35`，`sensorLandscape`，Actions 默认打包 `full` 全量离线资源 + `千幻聆音`）。
 - **`aapt2` 会静默跳过以 `.` 开头的文件/目录**：`scripts/build-android.sh` 在拷贝到 `assets/www/` 时必须重命名：
   - `node_modules/.pnpm` → `node_modules/_pnpm`
   - `.decadeui-manifest.json` → `decadeui-manifest.json`
+  - `.web-version` → `web-version`
   - `.noname-bundle.json` → `noname-bundle.json`
   `LocalAssetServer.java` 会把请求路径中的 `node_modules/.pnpm` 透明映射回 `node_modules/_pnpm`。
 - **Android 启动「无法连接」与「贴图丢失」根治（`v1.11.7-shousha.3` / `.4`）**：
@@ -177,8 +178,9 @@ gh workflow run build-android.yml --repo foralicce-max/noname-server --ref main
 
 - 网页版（待部署）接入千幻聆音 4.16.1.10，安装器位于 `scripts/fetch-qhly.mjs`。保留 Cloud Run 根锚点 `/dist/`。
 
-### GitHub Releases（Android 离线版，完整记录见 [CHANGELOG.md](CHANGELOG.md)）
-- **`v1.11.7-shousha.6`**（Latest，`2026-12-27`）：修复网页版与安卓版 `十周年UI` 联机房间列表点不进去的 bug（`#arena.decadeUI > .dialog.prompt` 仅针对 `:not(.fullheight)` 生效，显式放行 `.dialog.fullwidth.fullheight.fixed.noupdate` 及其内部 `.pointerdiv` 房间条目点击，并将 `.menu-container.centermenu` `z-index` 提至 `14`）。
+### GitHub Releases（Android 离线版 + Windows 电脑版，完整记录见 [CHANGELOG.md](CHANGELOG.md)）
+- **`v1.11.7-shousha.7`**（Latest，`2026-12-27`）：三包统一更新（安卓全量离线版、安卓精简小包版、Windows 便携版），全部内置 `十周年UI` 与 `千幻聆音 4.16.1.10`，同步包含联机房间点击修复与 `gzip`/`ETag` 优化；Android `LocalAssetServer.java` 补齐 `千幻聆音` 自动启用与 `qhly/` Spine 别名映射。
+- **`v1.11.7-shousha.6`**（`2026-12-27`）：修复网页版与安卓版 `十周年UI` 联机房间列表点不进去的 bug（`#arena.decadeUI > .dialog.prompt` 仅针对 `:not(.fullheight)` 生效，显式放行 `.dialog.fullwidth.fullheight.fixed.noupdate` 及其内部 `.pointerdiv` 房间条目点击，并将 `.menu-container.centermenu` `z-index` 提至 `14`）。
 - **`v1.11.7-shousha.5`**（`2026-12-27`）：改为默认 `full` 全量离线资源模式，完整内置无名杀 `v1.11.7` 全部武将立绘、卡牌贴图、背景图、语音音效与手杀 UI 皮肤/字体/骨骼动画；首次断网打开即带完整贴图与音效；新增 `CHANGELOG.md` 统一记录版本更新。
 - **`v1.11.7-shousha.4`**（`2026-12-27`）：修复 `shouldInterceptRequest` 不跟随 `302` 重定向导致贴图全部丢失的问题，改为 `proxyCdnWithCache` 代理拉取并原子缓存至本地磁盘（首次联网加载后永久离线可用）。
 - **`v1.11.7-shousha.3`**（`2026-12-27`）：彻底移除 TCP `ServerSocket`，改用进程内 `WebViewClient.shouldInterceptRequest()`（虚拟源 `https://noname.local/`），根治启动显示「无法连接」。

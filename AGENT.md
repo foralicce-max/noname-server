@@ -65,8 +65,8 @@ noname-server/
 │   └── app/src/main/
 │       ├── AndroidManifest.xml
 │       ├── java/com/noname/shousha/
-│       │   ├── MainActivity.java      # 横屏全屏 WebView、原生 JS 弹窗、后台启动本地服务、崩溃错误弹窗兜底
-│       │   └── LocalAssetServer.java  # 127.0.0.1 内置 HTTP 服务，同步全部网页端兼容与 CSS 补丁
+│       │   ├── MainActivity.java      # 横屏全屏 WebView、shouldInterceptRequest 进程内加载、原生 JS 弹窗、加载错误弹窗兜底
+│       │   └── LocalAssetServer.java  # 进程内 WebResourceResponse 资源与只读 FS API 处理器（无 TCP 端口，纯离线单机 + 联机）
 │       └── res/                       # 字符串、全屏主题与生成的应用图标
 ├── deploy/                    # 自部署套件（Dockerfile / docker-compose.yml / Caddyfile / nginx.conf / .env.example）
 ├── .github/workflows/
@@ -122,16 +122,19 @@ noname-server/
 - 安卓 / iOS / PC 原版客户端各自控制本地 UI，但可与本网页版 **100% 互通联机**。
 
 ### 5.3 Android 离线 APK 打包踩坑点
-- **包名与版本**：`com.noname.shousha`，当前 `versionCode="11108"`、`versionName="1.11.7-shousha.2"`（`minSdk 24`，`targetSdk 35`，`sensorLandscape`）。
+- **包名与版本**：`com.noname.shousha`，当前 `versionCode="11109"`、`versionName="1.11.7-shousha.3"`（`minSdk 24`，`targetSdk 35`，`sensorLandscape`）。
 - **`aapt2` 会静默跳过以 `.` 开头的文件/目录**：`scripts/build-android.sh` 在拷贝到 `assets/www/` 时必须重命名：
   - `node_modules/.pnpm` → `node_modules/_pnpm`
   - `.decadeui-manifest.json` → `decadeui-manifest.json`
   - `.noname-bundle.json` → `noname-bundle.json`
   `LocalAssetServer.java` 会把请求路径中的 `node_modules/.pnpm` 透明映射回 `node_modules/_pnpm`。
+- **Android 启动「无法连接」根治（`v1.11.7-shousha.3`）**：
+  - 早期通过本地 TCP `ServerSocket` 加载 `http://127.0.0.1:28080/` 在部分 HyperOS / IPv6 `::1` 回环 / VPN 代理设备上会出现 `ERR_CONNECTION_REFUSED`（无法连接）。
+  - 现已改为 **进程内 `WebViewClient.shouldInterceptRequest()`** 直接从 APK `assets/www/` 流式返回 `WebResourceResponse`（虚拟源 `https://noname.local/`），**零 TCP 端口依赖、纯离线即可直接进游戏单机游玩**，联网后点击联机仍可连接 `wss://noname-server-xwbycsdhia-uw.a.run.app/ws`。
+  - `MainActivity.java` 同时保留了 `onReceivedError`（主框架）与启动异常弹窗（带「复制错误」按钮），便于真机反馈定位。
 - **Android 14/15/16（小米/红米 HyperOS）启动闪退修复**：
   - 必须在 `setContentView()` **之后**（`root.post(...)` 中）再调用 `getWindow().getInsetsController()`，且用 `try/catch (Throwable)` 保护。
-  - `LocalAssetServer` 的构造（解析清单 JSON）与 `ServerSocket` 绑定必须在**后台线程**执行，并使用 `InetAddress.getLoopbackAddress()`。
-  - `MainActivity.java` 已加入异常兜底弹窗（带「复制错误」按钮），便于真机反馈定位。
+  - `LocalAssetServer` 的清单解析在**后台线程**执行，避免主线程阻塞。
 - **Release 发布方式**：当前开发沙盒代理直传 `uploads.github.com` 会返回 `401`，项目单文件附件上限 `8 MiB`，因此 APK 统一通过 **GitHub Actions**（`.github/workflows/build-android.yml`）构建并上传到 GitHub Releases。注意每次 Actions 构建会生成新的临时签名密钥，用户安装新版前若签名不同需先卸载旧版。
 
 ---

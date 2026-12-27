@@ -19,6 +19,9 @@ import android.view.WindowManager;
 import android.webkit.JsPromptResult;
 import android.webkit.JsResult;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -31,7 +34,7 @@ import android.widget.Toast;
 public class MainActivity extends Activity {
     private static final String TAG = "NonameShousha";
     private WebView webView;
-    private LocalAssetServer localServer;
+    private volatile LocalAssetServer localServer;
     private volatile boolean destroyed;
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -67,30 +70,26 @@ public class MainActivity extends Activity {
 
             configureWebView(webView);
 
-            // Start embedded local asset server off the main UI thread (prevents NetworkOnMainThreadException / ANR)
+            // Parse manifest & locate Vue bundle off the main UI thread, then load in-process via shouldInterceptRequest
             new Thread(() -> {
                 try {
                     LocalAssetServer server = new LocalAssetServer(getApplicationContext().getAssets());
-                    int port = server.start();
-                    if (destroyed) {
-                        server.stop();
-                        return;
-                    }
+                    if (destroyed) return;
                     localServer = server;
                     runOnUiThread(() -> {
                         if (!destroyed && webView != null) {
                             loading.setVisibility(View.GONE);
-                            webView.loadUrl("http://127.0.0.1:" + port + "/");
+                            webView.loadUrl(LocalAssetServer.LOCAL_ORIGIN + "/");
                         }
                     });
                 } catch (Throwable t) {
-                    Log.e(TAG, "Failed to start LocalAssetServer", t);
-                    runOnUiThread(() -> showCrashDialog("内置资源服务启动失败", t));
+                    Log.e(TAG, "Failed to initialize LocalAssetServer", t);
+                    runOnUiThread(() -> showErrorDialog("内置资源初始化失败", Log.getStackTraceString(t)));
                 }
-            }, "noname-local-server").start();
+            }, "noname-asset-init").start();
         } catch (Throwable t) {
             Log.e(TAG, "Startup error in onCreate", t);
-            showCrashDialog("应用启动出错", t);
+            showErrorDialog("应用启动出错", Log.getStackTraceString(t));
         }
     }
 
@@ -113,7 +112,29 @@ public class MainActivity extends Activity {
         settings.setSupportZoom(false);
         settings.setBuiltInZoomControls(false);
 
-        view.setWebViewClient(new WebViewClient());
+        view.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest request) {
+                LocalAssetServer server = localServer;
+                if (server != null) {
+                    WebResourceResponse resp = server.intercept(request);
+                    if (resp != null) return resp;
+                }
+                return super.shouldInterceptRequest(v, request);
+            }
+
+            @Override
+            public void onReceivedError(WebView v, WebResourceRequest request, WebResourceError error) {
+                super.onReceivedError(v, request, error);
+                if (request != null && request.isForMainFrame()) {
+                    String msg = "地址: " + request.getUrl()
+                            + "\n错误码: " + error.getErrorCode()
+                            + "\n描述: " + error.getDescription();
+                    Log.e(TAG, "Main frame load error:\n" + msg);
+                    runOnUiThread(() -> showErrorDialog("页面加载失败", msg));
+                }
+            }
+        });
         view.setWebChromeClient(new WebChromeClient() {
             @Override
             public boolean onJsAlert(WebView v, String url, String message, JsResult result) {
@@ -167,13 +188,10 @@ public class MainActivity extends Activity {
         });
     }
 
-    private void showCrashDialog(String title, Throwable t) {
+    private void showErrorDialog(String title, String detail) {
         if (isFinishing() || isDestroyed()) return;
-        String detail = Log.getStackTraceString(t);
-        if (detail == null || detail.isEmpty()) {
-            detail = String.valueOf(t);
-        }
-        final String copyText = title + "\n" + detail;
+        String safeDetail = (detail == null || detail.isEmpty()) ? title : detail;
+        final String copyText = title + "\n" + safeDetail;
 
         TextView tv = new TextView(this);
         tv.setText(copyText);
@@ -253,16 +271,13 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         destroyed = true;
+        localServer = null;
         if (webView != null) {
             try {
                 webView.destroy();
             } catch (Throwable ignored) {
             }
             webView = null;
-        }
-        if (localServer != null) {
-            localServer.stop();
-            localServer = null;
         }
         super.onDestroy();
     }

@@ -147,6 +147,7 @@ noname-server/
 - 默认开局至少需要 **2 名真人玩家**（房主 + 1 客机），空位可由 AI 补位。
 
 ### 5.3 Android 离线 APK 打包踩坑点
+- shousha.9 只更新 Windows。安卓仍在 shousha.8，两个工作流的发布标签各自独立。
 - 安卓在打包暂存目录运行 prepare-android.mjs，复用网页 CSS 和脚本补丁，保留 WebView 磁盘缓存。离线包工作流单独安装千幻聆音，本地模拟打包先在客户端目录执行 npm run setup:qhly。
 - **包名与版本**：`com.noname.shousha`，当前 `versionCode="11114"`、`versionName="1.11.7-shousha.8"`（`minSdk 24`，`targetSdk 35`，`sensorLandscape`）。
 - **`aapt2` 会静默跳过以 `.` 开头的文件/目录**：`scripts/build-android.sh` 会自动重命名：
@@ -173,7 +174,7 @@ npm run setup:web
 npm run setup:web:full
 npm run setup:qhly
 
-# 本地启动 / 语法检查 / 集成测试（8 个用例）
+# 本地启动 / 语法检查 / 集成测试（10 个用例）
 npm start
 npm run check
 npm test
@@ -181,15 +182,19 @@ npm test
 # 本地构建并签名 Android APK（输出到 dist/noname-shousha-v1.11.7.apk）
 npm run build:android
 
-# 触发 GitHub Actions 发布三包（默认 tag: v1.11.7-shousha.8）
+# 按平台触发 GitHub Actions（Android shousha.8，Windows shousha.9）
 gh workflow run build-android.yml --repo foralicce-max/noname-server --ref main -f mode=full
 gh workflow run build-android.yml --repo foralicce-max/noname-server --ref main -f mode=core
-gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref main -f mode=core -f tag=v1.11.7-shousha.8
+gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref main -f mode=core -f tag=v1.11.7-shousha.9
 ```
 
 ---
 
 ## 7. 更新历史（按时间倒序）
+
+### v1.11.7-shousha.9 Windows 联机菜单
+- 旧版只允许点右侧文字编辑，头像失焦时还会关闭设置并弹出多个匹配项。Windows 打包时通过 prepare-desktop.mjs 接入 desktop/connect-settings.js 和 CSS，为「开始 → 联机」的昵称、头像、大厅地址提供整行按钮和独立编辑框。头像按名称或 ID 筛选。菜单入口和 import map 指向相同带版本的模块，避免复用旧 HTTP 缓存。
+- Linux Electron 33.2.1 验证了保存、取消、昵称/头像/大厅地址重启保留，以及身份局内的大厅按钮开关。未改动 Cloud Run 或安卓。
 
 ### v1.11.7-shousha.8 客户端更新
 - Electron 每次用随机端口导致 localStorage 和 IndexedDB 隔离。现将端口保存在 sessionData/game-port，首次升级优先选取最近写入的本地游戏 IndexedDB。单实例运行，端口冲突保留设置并提示重试。Linux Electron 33.2.1 实测三次启动，升级与重启后均保留昵称及向导状态。

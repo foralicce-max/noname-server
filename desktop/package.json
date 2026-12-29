@@ -1,6 +1,6 @@
 {
   "name": "noname-shousha-desktop",
-  "version": "1.11.7-shousha.8",
+  "version": "1.11.7-shousha.9",
   "description": "无名杀 · 手杀版 Windows 电脑版客户端（内置本地服务，支持单机与联机）",
   "type": "module",
   "main": "main.js",

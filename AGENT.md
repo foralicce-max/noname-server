@@ -24,7 +24,7 @@
 - **核心原则**：
   - Git 仓库保持轻量，**不提交** `node_modules/`、`public/noname/`、`dist/`、`android/build/`、`*.apk`、`*.keystore`、`.firebaserc`、`.env*`。
   - 每次新环境拉取后运行 `npm install && npm run setup:web` 即可还原运行环境（全量包用 `npm run setup:web:full`）。
-  - 修改服务端逻辑后必须保持 `npm run check && npm test` 全部通过（当前 **7/7** 用例）。
+  - 修改服务端逻辑后必须保持 `npm run check && npm test` 全部通过（当前 **9/9** 用例）。
   - **版本更新记录约定（必须遵守）**：每次发布新版本或合入重要功能/修复，都**必须同步更新**仓库根目录的 `CHANGELOG.md` 以及本文档（`AGENT.md`）的第 5.3 / 第 7 节。
 
 ---
@@ -146,6 +146,7 @@ noname-server/
 - 默认开局至少需要 **2 名真人玩家**（房主 + 1 客机），空位可由 AI 补位。
 
 ### 5.3 Android 离线 APK 打包踩坑点
+- 本次向导、选将、菜单和立绘修复由网页 HTTP 服务提供。没有重新构建 Android 或 Windows 安装包。
 - **包名与版本**：`com.noname.shousha`，当前 `versionCode="11113"`、`versionName="1.11.7-shousha.7"`（`minSdk 24`，`targetSdk 35`，`sensorLandscape`）。
 - **`aapt2` 会静默跳过以 `.` 开头的文件/目录**：`scripts/build-android.sh` 会自动重命名：
   - `node_modules/.pnpm` → `node_modules/_pnpm`
@@ -188,6 +189,11 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref main 
 ---
 
 ## 7. 更新历史（按时间倒序）
+
+### 网页版界面与立绘修复（待用户部署）
+- `src/web-layout.css` 随十周年 UI 的 layout.css 返回。原版 only_dialog 只豁免 #control，十周年 UI 使用 #dui-controls，需单独恢复可见性。保留原有联机房间点击规则。
+- 精简版无本地立绘目录时由服务端调整 polyfill.js 的图片 URL，常规武将 JPG 直接请求已配置的 CDN。v1.11.7 缺少幻法正专属图，使用普通法正原画。网页补齐 browser 初始化模块入口，缺省 favicon 返回 204。
+- 本地 Chromium 验证了桌面点击、触屏模拟、8 人身份选将和长大厅地址。角标与法正图片用 CDN 实际文件在本地回放。未部署 Cloud Run。
 
 ### GitHub Releases（Latest：`v1.11.7-shousha.7`，完整记录见 [CHANGELOG.md](CHANGELOG.md)）
 - **`v1.11.7-shousha.7`**（Latest，`2026-12-27`，**三包全部构建成功**）：
@@ -242,15 +248,10 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref main 
 ### 本次对话排查结论（2026-12-27，修订 `noname-server-00018-r2h` 浏览器实测）
 - **已修复并上线**：此前 `ce7060a`（`00017-hx8`）移除了 `import { Promises }` 但遗漏 `export { Get, Is, Promises, get, setGet }`，导致线上 `noname/get/index.js:7475:3` 抛出 `Uncaught SyntaxError: Export 'Promises' is not defined in module` 白屏并连续弹窗。`5c45f6a`（`00018-r2h`）改为内联 `class Promises { zip() { return new Promise((resolve) => get.zip(resolve)); } }` 后，`npm run check && npm test` **7/7 通过**，ESM 语法校验通过。
 - **线上复测通过**：`https://noname-server-xwbycsdhia-uw.a.run.app/` 无 JS 报错/无异常弹窗；主界面（`ol_bg.jpg` + 十周年UI/手杀风格）、`选项`/`武将`/`扩展` 菜单、WebSocket 联机大厅（`在线 (2)`）以及 8 人 `身份` 模式选将界面（龙框、`界孙休` 等）均正常渲染。
-- **发现的次要 UI / 资源问题（非致命，待按需修复）**：
-  1. **顶栏与十周年UI角标重叠**：左上 `选项` 与绿色 `?`（`shenfen.png`）重叠、`暂停` 虽带 `hidden` 类仍略微可见；右上 `关闭其他扩展` 与 `+`（`shousha/button.png`）重叠。
-  2. **新手向导提示缺少操作按钮**：首次进入居中提示 `“欢迎来到无名杀，是否进入新手向导？”` 未渲染 `进入`/`跳过` 按钮。
-  3. **`开始` 菜单红色 `启` 按钮遮挡开关**：`身份` 与 `联机` 标签页下，圆形 `启` 按钮压住了部分开关行；`联机大厅` 输入框视觉上截断长 WSS URL。
-  4. **选将框底部 `选择座位` 需滚动可见**；`幻法正` 渲染为黑色剪影（缺少立绘）。
-  5. **2 条无害 `404`**：`/preload.js`（Electron 探测）与 `/favicon.ico`。
+- **上述修订的网页问题已在代码中处理，待部署复测**。顶栏为角标留位，新手向导可继续或跳过，开始按钮与设置分栏，联机大厅地址可换行。默认 8 人身份选将可直接点座位，超出可用高度时仍保留滚动。
 
 ### 其他待办
-- **网页端武将原画加载提速**：`core` 模式下武将立绘走 `Cloud Run 302 → cdn.jsdelivr.net` 两跳跨境请求；如需提速，可切换 `ASSET_CDN_BASE` 至国内友好镜像（如 `fastly.jsdelivr.net` / `gcore.jsdelivr.net`）或改为全量包直出。
+- 幻法正专属图仍需等待上游补齐。升级客户端时复核图片路径和 polyfill.js 适配。公网图片加载速度受 CDN 网络影响，尚未实测上线效果。
 - **Android / Windows 同步说明**：本次 `千幻聆音` 移除、`loader.js` 缓存重试、`get/index.js` TDZ/导出修复及 Brotli 优化**仅针对网页端**，未改动 `android/` 与 `desktop/`。
 - **Android 外部目录导入**：可按需为 APK 增加外部目录覆写 + 一键导入皮肤/扩展 ZIP 功能。
 - **其他可选**：联机端允许 1 名真人房主直接带 AI 开局、Cloud Run 绑定免费 `.cloud.run` 短域名、将 Android 签名密钥改为 GitHub Actions Secret 持久化。

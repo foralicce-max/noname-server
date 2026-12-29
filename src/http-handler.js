@@ -7,6 +7,7 @@ import zlib from "node:zlib";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const panelDir = path.join(__dirname, "panel");
+const webLayout = fs.readFileSync(path.join(__dirname, "web-layout.css"), "utf8");
 const COMPRESSIBLE_EXTS = new Set([".html", ".htm", ".js", ".mjs", ".cjs", ".ts", ".css", ".json", ".svg", ".txt", ".md"]);
 const MIN_COMPRESS_BYTES = 1024;
 const MAX_COMPRESS_SOURCE_BYTES = 8 * 1024 * 1024;
@@ -964,6 +965,7 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 .menu-container.centermenu {
 	z-index: 14;
 }
+${webLayout}
 #noname-ambient-canvas {
 	position: fixed !important;
 	inset: 0 !important;
@@ -1017,6 +1019,30 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 				});
 			} catch {
 				// fall through to static/CDN handling
+			}
+		}
+
+		// Core bundles have no character directory. Skip the redirect for these
+		// portraits, but leave full bundles, local art and custom asset URLs alone.
+		if (pathname === "/noname/init/polyfill.js" && config.assetCdnBase &&
+			!fs.existsSync(path.join(config.clientDir, "image", "character"))) {
+			const source = await fsp.readFile(path.join(config.clientDir, "noname/init/polyfill.js"), "utf8").catch(() => null);
+			const marker = "HTMLDivElement.prototype.setBackgroundImage = function(img) {";
+			if (source?.includes(marker)) {
+				const base = JSON.stringify(config.assetCdnBase + "/");
+				const fallback = config.nonameVersion === "v1.11.7" ? "image/character/fazheng.jpg" : "";
+				const patched = source
+					.replace(marker, () => marker + `
+  const imageUrl = (file) => {
+    if (lib.assetURL || !/^image\\/character\\/[a-zA-Z0-9_-]+\\.jpg$/.test(file)) return lib.assetURL + file;
+    const fallback = ${JSON.stringify(fallback)};
+    return ${base} + (fallback && file === "image/character/huan_fazheng.jpg" ? fallback : file);
+  };`)
+					.replace('`url("${lib.assetURL}${v}")`', '`url("${imageUrl(v)}")`')
+					.replace('`url("${lib.assetURL}${img}")`', '`url("${imageUrl(img)}")`');
+				return sendText(res, 200, "text/javascript; charset=utf-8", patched, method, {
+					"Cache-Control": "no-cache",
+				});
 			}
 		}
 
@@ -1104,6 +1130,27 @@ export function createHttpHandler({ config, lobby, startedAt = new Date().toISOS
 			cacheControl: getCacheHeader(ext, relPath),
 		});
 		if (served) return;
+
+		if (relPath === "favicon.ico") {
+			res.writeHead(204);
+			return res.end();
+		}
+		if (relPath === "preload.js" && config.nonameVersion === "v1.11.7") {
+			// Let entry.js select its own native initializer when a bridge exists.
+			return sendText(res, 200, "text/javascript; charset=utf-8", `
+if (typeof window.require === "function" || window.cordova || window.NonameAndroidBridge || window.noname_shijianInterfaces) {
+	throw new Error("Use native initializer");
+}
+export { default } from "/noname/init/browser.js";
+`, method, { "Cache-Control": "no-cache" });
+		}
+		if (relPath === "image/character/huan_fazheng.jpg" && config.nonameVersion === "v1.11.7") {
+			// This release lacks the alternate portrait. Prefer local art when installed.
+			segments[2] = "fazheng.jpg";
+			if (await serveFile(res, path.join(config.clientDir, ...segments), method, {
+				cacheControl: getCacheHeader(ext, relPath),
+			})) return;
+		}
 
 		// Hybrid CDN redirect for missing heavy assets (image/, audio/, extension/)
 		if (redirectToCdn(res, segments, method)) {

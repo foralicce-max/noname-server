@@ -297,6 +297,9 @@ test("Shousha UI (decadeUI) defaults, virtual manifest, local Spine, and CDN rou
 	assert.match(layoutCss, /#arena\.decadeUI\s*>\s*\.dialog\.fullwidth\.fullheight\.fixed\.noupdate[\s\S]*pointer-events:\s*auto;/i);
 	assert.match(layoutCss, /\.dialog\.prompt\s+\.pointerdiv[\s\S]*pointer-events:\s*auto;/i);
 	assert.match(layoutCss, /\.menu-container\.centermenu\s*\{[^}]*z-index:\s*14;/i);
+	assert.match(layoutCss, /\.only_dialog > #dui-controls\s*\{[^}]*opacity: 1 !important/);
+	assert.match(layoutCss, /\.menubutton\.round\s*\{[^}]*bottom: 7px/);
+	assert.match(layoutCss, /\.choose-character > \.dialog:has\(\.add-setting\)/);
 
 	// decadeUI loader.js patch drops Date.now() cache-busting and adds retry
 	const loaderRes = await fetch(`${baseUrl}/extension/${extEnc}/src/core/loader.js`);
@@ -504,4 +507,35 @@ test("HTTP performance: Brotli compression on service-worker.js, ETag/304 on sen
 	);
 	assert.equal(pnpmRes.status, 200);
 	assert.equal(pnpmRes.headers.get("cache-control"), "public, max-age=604800, immutable");
+});
+
+test("Web client resolves the browser initializer and skips missing favicon probes", async () => {
+	const preload = await fetch(`${baseUrl}/preload.js`);
+	assert.equal(preload.status, 200);
+	assert.match(await preload.text(), /export \{ default \} from "\/noname\/init\/browser.js"/);
+	assert.equal((await fetch(`${baseUrl}/noname/init/browser.js`)).status, 200);
+	assert.equal((await fetch(`${baseUrl}/favicon.ico`)).status, 204);
+});
+
+test("Core portraits skip the redirect and use the available Fazheng illustration", async () => {
+	const response = await fetch(`${baseUrl}/image/character/huan_fazheng.jpg`, { redirect: "manual" });
+	assert.equal(response.status, 302);
+	const cdn = app.config.assetCdnBase;
+	assert.equal(response.headers.get("location"), `${cdn}/image/character/fazheng.jpg`);
+
+	const source = await (await fetch(`${baseUrl}/noname/init/polyfill.js`)).text();
+	const method = source.match(/HTMLDivElement\.prototype\.setBackgroundImage = (function\(img\) \{[\s\S]*?\n\});/);
+	assert.ok(method);
+	const lib = { assetURL: "" };
+	const setImage = new Function("lib", "return " + method[1])(lib);
+	const element = { style: {} };
+	const images = ["image/character/huan_fazheng.jpg", "image/character/caocao.jpg"];
+	images.unique = () => images;
+	setImage.call(element, images);
+	assert.equal(element.style.backgroundImage, `url("${cdn}/image/character/fazheng.jpg"),url("${cdn}/image/character/caocao.jpg")`);
+	setImage.call(element, "image/card/sha.jpg");
+	assert.equal(element.style.backgroundImage, 'url("image/card/sha.jpg")');
+	lib.assetURL = "/custom/";
+	setImage.call(element, images[1]);
+	assert.equal(element.style.backgroundImage, 'url("/custom/image/character/caocao.jpg")');
 });

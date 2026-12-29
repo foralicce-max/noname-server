@@ -25,7 +25,7 @@
 - **核心原则**：
   - Git 仓库保持轻量，**不提交** `node_modules/`、`public/noname/`、`dist/`、`android/build/`、`*.apk`、`*.keystore`、`.firebaserc`、`.env*`。
   - 每次新环境拉取后运行 `npm install && npm run setup:web` 即可还原运行环境（全量包用 `npm run setup:web:full`）。
-  - 修改服务端逻辑后必须保持 `npm run check && npm test` 全部通过（当前 **9/9** 用例）。
+  - 修改服务端逻辑后必须保持 `npm run check && npm test` 全部通过（当前 **10/10** 用例）。
   - **版本更新记录约定（必须遵守）**：每次发布新版本或合入重要功能/修复，都**必须同步更新**仓库根目录的 `CHANGELOG.md` 以及本文档（`AGENT.md`）的第 5.3 / 第 7 节。
 
 ---
@@ -147,8 +147,8 @@ noname-server/
 - 默认开局至少需要 **2 名真人玩家**（房主 + 1 客机），空位可由 AI 补位。
 
 ### 5.3 Android 离线 APK 打包踩坑点
-- 本次向导、选将、菜单和立绘修复由网页 HTTP 服务提供。没有重新构建 Android 或 Windows 安装包。
-- **包名与版本**：`com.noname.shousha`，当前 `versionCode="11113"`、`versionName="1.11.7-shousha.7"`（`minSdk 24`，`targetSdk 35`，`sensorLandscape`）。
+- 安卓在打包暂存目录运行 prepare-android.mjs，复用网页 CSS 和脚本补丁，保留 WebView 磁盘缓存。离线包工作流单独安装千幻聆音，本地模拟打包先在客户端目录执行 npm run setup:qhly。
+- **包名与版本**：`com.noname.shousha`，当前 `versionCode="11114"`、`versionName="1.11.7-shousha.8"`（`minSdk 24`，`targetSdk 35`，`sensorLandscape`）。
 - **`aapt2` 会静默跳过以 `.` 开头的文件/目录**：`scripts/build-android.sh` 会自动重命名：
   - `node_modules/.pnpm` → `node_modules/_pnpm`
   - `.decadeui-manifest.json` → `decadeui-manifest.json`
@@ -181,15 +181,19 @@ npm test
 # 本地构建并签名 Android APK（输出到 dist/noname-shousha-v1.11.7.apk）
 npm run build:android
 
-# 触发 GitHub Actions 发布三包（默认 tag: v1.11.7-shousha.7）
+# 触发 GitHub Actions 发布三包（默认 tag: v1.11.7-shousha.8）
 gh workflow run build-android.yml --repo foralicce-max/noname-server --ref main -f mode=full
 gh workflow run build-android.yml --repo foralicce-max/noname-server --ref main -f mode=core
-gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref main -f mode=core -f tag=v1.11.7-shousha.7
+gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref main -f mode=core -f tag=v1.11.7-shousha.8
 ```
 
 ---
 
 ## 7. 更新历史（按时间倒序）
+
+### v1.11.7-shousha.8 客户端更新
+- Electron 每次用随机端口导致 localStorage 和 IndexedDB 隔离。现将端口保存在 sessionData/game-port，首次升级优先选取最近写入的本地游戏 IndexedDB。单实例运行，端口冲突保留设置并提示重试。Linux Electron 33.2.1 实测三次启动，升级与重启后均保留昵称及向导状态。
+- 安卓和 Windows 同步向导、顶栏、菜单、选将、幻法正原画回退和加载脚本修复。Windows 使用 prepare-desktop.mjs 在打包时写入扩展配置与动画资源。网页不自动启用千幻聆音。
 
 ### 网页版界面与立绘修复（已部署 `noname-server-00019-82x` — 2026-12-29）
 - `src/web-layout.css` 随十周年 UI 的 layout.css 返回。原版 only_dialog 只豁免 #control，十周年 UI 使用 #dui-controls，需单独恢复可见性。保留原有联机房间点击规则。
@@ -256,6 +260,5 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref main 
 
 ### 其他待办
 - 幻法正专属图仍需等待上游补齐。升级客户端时复核图片路径和 polyfill.js 适配。公网图片加载速度受 CDN 网络影响，尚未实测上线效果。
-- **Android / Windows 同步说明**：本次 `千幻聆音` 移除、`loader.js` 缓存重试、`get/index.js` TDZ/导出修复及 Brotli 优化**仅针对网页端**，未改动 `android/` 与 `desktop/`。
 - **Android 外部目录导入**：可按需为 APK 增加外部目录覆写 + 一键导入皮肤/扩展 ZIP 功能。
 - **其他可选**：联机端允许 1 名真人房主直接带 AI 开局、Cloud Run 绑定免费 `.cloud.run` 短域名、将 Android 签名密钥改为 GitHub Actions Secret 持久化。

@@ -53,6 +53,7 @@ jobs:
           else
             npm run setup:web
           fi
+          npm run setup:qhly
           df -h
 
       - name: Build & sign Android APK
@@ -67,17 +68,17 @@ jobs:
         run: |
           TAG="${GITHUB_REF_NAME}"
           if [[ "$GITHUB_REF_TYPE" != "tag" ]]; then
-            TAG="v1.11.7-shousha.7"
+            TAG="v1.11.7-shousha.8"
           fi
           if [[ "${BUILD_MODE}" == "full" ]]; then
             ASSET_NAME="noname-shousha-v1.11.7.apk"
             TITLE="无名杀 · 手杀版 ${TAG} (全量离线版 + 精简版 + 电脑版)"
-            NOTES="已同步最新网页端与扩展更新：内置无名杀 v1.11.7、手杀 UI (zziyoo/decadeUI)、千幻聆音 4.16.1.10、联机房间点击修复与进程内加载。\n\n包含三包：\n- noname-shousha-v1.11.7.apk（安卓全量离线版）\n- noname-shousha-v1.11.7-core.apk（安卓精简小包版）\n- noname-shousha-v1.11.7-win-x64.zip（Windows 电脑免安装便携版）"
+            NOTES="修复 Windows 重启后设置丢失，首次升级尝试复用最近使用的旧存档。同步顶栏、向导、开始菜单、选将与立绘修复，保留千幻聆音。安卓沿用临时签名，升级前请先导出存档，签名不同时需卸载旧版。"
           else
             ASSET_NAME="noname-shousha-v1.11.7-core.apk"
             cp "dist/noname-shousha-v1.11.7.apk" "dist/${ASSET_NAME}"
             TITLE="无名杀 · 手杀版 ${TAG} (全量离线版 + 精简版 + 电脑版)"
-            NOTES="已同步最新网页端与扩展更新：内置无名杀 v1.11.7、手杀 UI (zziyoo/decadeUI)、千幻聆音 4.16.1.10、联机房间点击修复与进程内加载。"
+            NOTES="修复 Windows 重启后设置丢失，首次升级尝试复用最近使用的旧存档。同步顶栏、向导、开始菜单、选将与立绘修复，保留千幻聆音。安卓沿用临时签名，升级前请先导出存档，签名不同时需卸载旧版。"
           fi
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
             --title "$TITLE" \

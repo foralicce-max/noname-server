@@ -1,3 +1,4 @@
+import { patchLoader, patchGet } from "./client-patches.js";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
@@ -989,31 +990,7 @@ ${webLayout}
 			const loaderJsPath = path.join(config.clientDir, "extension", DECADE_UI_EXT_NAME, "src", "core", "loader.js");
 			try {
 				const rawJs = await fsp.readFile(loaderJsPath, "utf-8");
-				const patchedJs = rawJs
-					.replaceAll("`${path}?v=${version}&t=${Date.now()}`", "`${path}?v=${version}`")
-					.replace(
-						/return new Promise\(\(resolve, reject\) => \{[\s\S]*?document\.head\.appendChild\(script\);\s*\}\);/,
-						`return new Promise((resolve, reject) => {
-		const loadAttempt = attempt => {
-			const el = document.createElement("script");
-			el.src = attempt === 0 ? \`\${path}?v=\${version}\` : \`\${path}?v=\${version}&retry=\${attempt}\`;
-			el.onload = () => {
-				el.remove();
-				resolve(el);
-			};
-			el.onerror = () => {
-				el.remove();
-				if (attempt < 2) {
-					setTimeout(() => loadAttempt(attempt + 1), 300 * (attempt + 1));
-				} else {
-					reject(new Error(\`Failed to load script: \${path}\`));
-				}
-			};
-			document.head.appendChild(el);
-		};
-		loadAttempt(0);
-	});`,
-					);
+				const patchedJs = patchLoader(rawJs);
 				return sendText(res, 200, "text/javascript; charset=utf-8", patchedJs, method, {
 					"Cache-Control": "no-cache",
 				});
@@ -1051,10 +1028,7 @@ ${webLayout}
 			const getIndexPath = path.join(config.clientDir, "noname", "get", "index.js");
 			try {
 				const rawJs = await fsp.readFile(getIndexPath, "utf-8");
-				const patchedJs = rawJs.replace(
-					'import { Promises } from "./promises.js";',
-					"class Promises { zip() { return new Promise((resolve) => get.zip(resolve)); } }",
-				);
+				const patchedJs = patchGet(rawJs);
 				return sendText(res, 200, "text/javascript; charset=utf-8", patchedJs, method, {
 					"Cache-Control": "no-cache",
 				});

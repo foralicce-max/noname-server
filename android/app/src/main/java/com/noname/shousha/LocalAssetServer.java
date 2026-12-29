@@ -352,6 +352,14 @@ public class LocalAssetServer {
             WebResourceResponse localResp = assetResponse(assetPath, guessMime(assetPath), null);
             if (localResp != null) return localResp;
 
+            // v1.11.7 lacks this portrait. Share the ordinary portrait's offline cache.
+            if ("/image/character/huan_fazheng.jpg".equals(decodedPath)) {
+                segments = Arrays.asList("image", "character", "fazheng.jpg");
+                assetPath = toAssetPath(segments);
+                localResp = assetResponse(assetPath, guessMime(assetPath), null);
+                if (localResp != null) return localResp;
+            }
+
             // Optional heavy assets: serve from offline disk cache or proxy from jsDelivr CDN as 200 OK
             // (Android WebView shouldInterceptRequest does not reliably follow 302 redirects for subresources)
             WebResourceResponse cdnResp = proxyCdnWithCache(segments, assetPath, method);

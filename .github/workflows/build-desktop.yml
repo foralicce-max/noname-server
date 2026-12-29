@@ -14,7 +14,7 @@ on:
       tag:
         description: "要上传到的 Release 标签"
         required: false
-        default: "v1.11.7-shousha.7"
+        default: "v1.11.7-shousha.8"
         type: string
 
 permissions:
@@ -44,6 +44,7 @@ jobs:
           else
             npm run setup:web
           fi
+          npm run setup:qhly
           df -h
 
       - name: Package Windows x64 portable Electron app
@@ -65,7 +66,8 @@ jobs:
 
           APP_DIR="${STAGE}/resources/app"
           mkdir -p "${APP_DIR}/public"
-          cp desktop/package.json desktop/main.js "${APP_DIR}/"
+          node scripts/prepare-desktop.mjs public/noname
+          cp desktop/package.json desktop/main.js desktop/profile.js "${APP_DIR}/"
           cp -a src "${APP_DIR}/src"
           cp -a node_modules "${APP_DIR}/node_modules"
           mv public/noname "${APP_DIR}/public/noname"
@@ -85,9 +87,9 @@ jobs:
       - name: Upload to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.inputs.tag || 'v1.11.7-shousha.7' }}
+          TAG: ${{ github.event.inputs.tag || 'v1.11.7-shousha.8' }}
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
             --title "无名杀 · 手杀版 ${TAG} (全量离线版 + 精简版 + 电脑版)" \
-            --notes "已同步最新网页端与扩展更新：内置无名杀 v1.11.7、手杀 UI (zziyoo/decadeUI)、千幻聆音 4.16.1.10、联机房间点击修复与 gzip/ETag 优化。"
+            --notes "修复 Windows 重启后设置丢失，首次升级尝试复用最近使用的旧存档。同步顶栏、向导、开始菜单、选将与立绘修复，保留千幻聆音。安卓沿用临时签名，升级前请先导出存档，签名不同时需卸载旧版。"
           gh release upload "$TAG" "dist/${ZIP_NAME}" --clobber

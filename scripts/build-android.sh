@@ -114,6 +114,8 @@ else
   cp -a "${ROOT_DIR}/public/noname/." "${ASSETS_WWW}/"
 fi
 
+node "${ROOT_DIR}/scripts/prepare-android.mjs" "${ASSETS_WWW}"
+
 # Rename dotfiles/dotdirs so aapt2 never silently drops them
 if [[ -d "${ASSETS_WWW}/node_modules/.pnpm" ]]; then
   mv "${ASSETS_WWW}/node_modules/.pnpm" "${ASSETS_WWW}/node_modules/_pnpm"

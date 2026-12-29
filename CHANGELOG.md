@@ -5,11 +5,11 @@
 
 ---
 
-## Windows v1.11.7-shousha.9
+## [Windows v1.11.7-shousha.9](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.9) — 2026-12-29
 
 - 修复「开始 → 联机」只有点击右侧文字才可编辑的问题。现在点击整行就能编辑昵称或大厅地址，支持保存与取消。
 - 头像可按武将名或 ID 搜索，点击武将保存，切换字段不会误关菜单。升级后保留旧设置。
-- 本次仅更新 Windows。安卓继续使用 v1.11.7-shousha.8。
+- Windows x64 便携包已发布，回下载校验通过。安卓继续使用 v1.11.7-shousha.8。
 
 ## Windows 与安卓 v1.11.7-shousha.8（Android versionCode 11114）
 

@@ -7,6 +7,7 @@
 
 ## Windows 与安卓 v1.11.7-shousha.8（Android versionCode 11114）
 
+- 2026-12-29 已发布 [Windows 便携版、安卓全量版和安卓精简版](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.8)，三项 GitHub Actions 构建均成功。
 - Windows 固定本地游戏地址，重启保留设置。首次升级尝试读取最近使用的旧存档，多次启动聚焦已有窗口。
 - 两端同步顶栏、向导、开始菜单、长联机地址、选将座位和幻法正立绘回退修复，保留千幻聆音与安卓离线缓存。
 - 安卓沿用临时签名。升级前请先导出存档，签名不同时需卸载旧版。

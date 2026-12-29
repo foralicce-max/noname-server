@@ -200,8 +200,11 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref main 
 - 精简版无本地立绘目录时由服务端调整 polyfill.js 的图片 URL，常规武将 JPG 直接请求已配置的 CDN。v1.11.7 缺少幻法正专属图，使用普通法正原画。网页补齐 browser 初始化模块入口，缺省 favicon 返回 204。
 - 本地 Chromium 验证了桌面点击、触屏模拟、8 人身份选将和长大厅地址。角标与法正图片用 CDN 实际文件在本地回放。已部署 Cloud Run `noname-server-00019-82x`（`npm run check && npm test` **9/9 通过**，`/api/status` 返回 `clientReady: true`，`/favicon.ico` 返回 `204`）。
 
-### GitHub Releases（Latest：`v1.11.7-shousha.7`，完整记录见 [CHANGELOG.md](CHANGELOG.md)）
-- **`v1.11.7-shousha.7`**（Latest，`2026-12-27`，**三包全部构建成功**）：
+### GitHub Releases（Latest：`v1.11.7-shousha.8`，完整记录见 [CHANGELOG.md](CHANGELOG.md)）
+- **[`v1.11.7-shousha.8`](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.8)**（Latest，2026-12-29，提交 `2b41481`）
+  - 安卓全量版 `52426244348`、安卓精简版 `52426248932`、Windows x64 `52426253440` 均成功，三个文件均已上传。回下载 Windows 和精简 APK 核对 SHA-256 与修复文件。未在 Windows 或安卓真机运行。
+  - 10 项测试通过。另在 Linux Electron 重启后进入身份模式，昵称保留，千幻聆音正常加载。此发布未改动线上 Cloud Run。
+- **`v1.11.7-shousha.7`**（`2026-12-27`，**三包全部构建成功**）：
   - `noname-shousha-v1.11.7.apk`（安卓全量离线版，run `52098069457` `success`）
   - `noname-shousha-v1.11.7-core.apk`（安卓精简小包版，run `52098071572` `success`）
   - `noname-shousha-v1.11.7-win-x64.zip`（Windows 电脑免安装便携版，run `52098073893` `success`）
@@ -259,6 +262,7 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref main 
 - **上述修订的网页问题已部署至 Cloud Run `noname-server-00019-82x`（`/api/status` 正常、`/favicon.ico` 返回 `204`），待公网浏览器复测**。顶栏为角标留位，新手向导可继续或跳过，开始按钮与设置分栏，联机大厅地址可换行。默认 8 人身份选将可直接点座位，超出可用高度时仍保留滚动。
 
 ### 其他待办
+- v1.11.7-shousha.8 已发三包。待 Windows 和安卓真机验证，旧版桌面存档按最近写入的数据库选择，不能保证找回所有历史设置。
 - 幻法正专属图仍需等待上游补齐。升级客户端时复核图片路径和 polyfill.js 适配。公网图片加载速度受 CDN 网络影响，尚未实测上线效果。
 - **Android 外部目录导入**：可按需为 APK 增加外部目录覆写 + 一键导入皮肤/扩展 ZIP 功能。
 - **其他可选**：联机端允许 1 名真人房主直接带 AI 开局、Cloud Run 绑定免费 `.cloud.run` 短域名、将 Android 签名密钥改为 GitHub Actions Secret 持久化。

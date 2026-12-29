@@ -12,6 +12,7 @@
 2. **禁止过度设计与自我加戏**：只完成用户明确要求的改动；不要顺手重构无关配置、新增阻断性检查、拆分额外的包名/环境或擅自引入新流程。
 3. **遇阻先问，不擅自改方案**：发现环境限制、缺失配置或潜在风险时，**先简明说明现状、影响和可选方案，等用户拍板后再改**；不要自作主张改掉流程然后留一堆交接文档。
 4. **发布与构建沿用现有方式**：不要因为“最佳实践”而主动阻断现有的构建/发版路径；如需切换为更严格的正式方案（如正式签名、新校验、新发布流），必须先获得用户明确确认。
+5. **每次更新必须写入交接记录**：每次完成改动、修复、构建、发布或线上部署后，都必须同步更新 `AGENT.md`（当前修订号、更新历史、待办）与 `CHANGELOG.md`，确保交接记录始终是最新的。
 
 > 执行口径：严格按本文件约束执行，只做用户明确要求的事，沿用现有构建和发布流程，不要擅自加门槛或改签名/CI 策略；有风险或需要取舍的地方先问用户。
 
@@ -39,7 +40,7 @@
   - 联机状态与指引面板：`https://noname-server-xwbycsdhia-uw.a.run.app/panel`
   - 推荐联机地址：`wss://noname-server-xwbycsdhia-uw.a.run.app/ws`
   - 兼容根路径联机地址：`wss://noname-server-xwbycsdhia-uw.a.run.app`
-- **Cloud Run 当前最新修订**：`noname-server-00018-r2h`（网页端已移除 `千幻聆音`、缺失扩展直接 `404`、**修复 `get/index.js` 内联 `class Promises` 解决 TDZ 与 `Export 'Promises' is not defined` 白屏**；保留 `十周年UI`、联机房间点击修复、Brotli/`gzip` + `8 MiB` 上限 + `512` 项缓存 + 动态 `ETag`/`304` + 7 天 `immutable`、`decadeUI loader.js` 去 `Date.now()` 缓存与 2 次重试）
+- **Cloud Run 当前最新修订**：`noname-server-00019-82x`（基于 `675a1a6`；在 `00018-r2h` 基础上新增 `src/web-layout.css` 修复顶栏角标重叠/新手向导按钮/“启”按钮分栏/长地址换行/8 人选将座位直接显示、精简版武将 JPG 直连 CDN、`幻法正` 回退普通 `法正` 原画、补齐 browser 初始化入口及 `/favicon.ico` `204`）
   - 实测效果：`service-worker.js` `4.30 MB → 1.07 MB`（-75.1%），`character/offline.js` `431 KB → 355 KB`（`br`），`千幻聆音/extension/content.js` `726.8 KB → 94.1 KB`（-87%），`/` 二次协商 `304` `0 B`。
 - **注意**：`/healthz` 在 Cloud Run 线上可能被平台保留路径拦截返回 `404`，线上存活检查请用 `/api/status`。
 - **Starter Tier 部署约束（务必遵守）**：
@@ -190,10 +191,10 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref main 
 
 ## 7. 更新历史（按时间倒序）
 
-### 网页版界面与立绘修复（待用户部署）
+### 网页版界面与立绘修复（已部署 `noname-server-00019-82x` — 2026-12-29）
 - `src/web-layout.css` 随十周年 UI 的 layout.css 返回。原版 only_dialog 只豁免 #control，十周年 UI 使用 #dui-controls，需单独恢复可见性。保留原有联机房间点击规则。
 - 精简版无本地立绘目录时由服务端调整 polyfill.js 的图片 URL，常规武将 JPG 直接请求已配置的 CDN。v1.11.7 缺少幻法正专属图，使用普通法正原画。网页补齐 browser 初始化模块入口，缺省 favicon 返回 204。
-- 本地 Chromium 验证了桌面点击、触屏模拟、8 人身份选将和长大厅地址。角标与法正图片用 CDN 实际文件在本地回放。未部署 Cloud Run。
+- 本地 Chromium 验证了桌面点击、触屏模拟、8 人身份选将和长大厅地址。角标与法正图片用 CDN 实际文件在本地回放。已部署 Cloud Run `noname-server-00019-82x`（`npm run check && npm test` **9/9 通过**，`/api/status` 返回 `clientReady: true`，`/favicon.ico` 返回 `204`）。
 
 ### GitHub Releases（Latest：`v1.11.7-shousha.7`，完整记录见 [CHANGELOG.md](CHANGELOG.md)）
 - **`v1.11.7-shousha.7`**（Latest，`2026-12-27`，**三包全部构建成功**）：
@@ -209,6 +210,9 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref main 
 - **`v1.11.7-shousha`**（`2026-12-27`）：首个独立离线版 APK。
 
 ### Git 提交历史
+- `675a1a6` — `fix(web): restore tutorial controls, separate menu actions and streamline portrait loading`（部署 Cloud Run `noname-server-00019-82x`）
+- `1222c25` — `docs: add highest-priority Agent hard constraints to AGENT.md`
+- `7712a44` — `docs: record Promises SyntaxError fix (5c45f6a) and 00018-r2h browser test findings in AGENT.md`
 - `5c45f6a` — `fix(web): inline class Promises in /noname/get/index.js to fix SyntaxError crash`（部署 Cloud Run `noname-server-00018-r2h`）
 - `ce7060a` — `fix(web): break circular import TDZ crash between get/index.js and get/promises.js`（部署 Cloud Run `noname-server-00017-hx8`，后因导出缺失回归由 `5c45f6a` 修复）
 - `0f285b3` — `fix(http): return 404 for missing non-core extensions instead of redirecting to CDN`（部署 Cloud Run `noname-server-00016-tlx`）
@@ -248,7 +252,7 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref main 
 ### 本次对话排查结论（2026-12-27，修订 `noname-server-00018-r2h` 浏览器实测）
 - **已修复并上线**：此前 `ce7060a`（`00017-hx8`）移除了 `import { Promises }` 但遗漏 `export { Get, Is, Promises, get, setGet }`，导致线上 `noname/get/index.js:7475:3` 抛出 `Uncaught SyntaxError: Export 'Promises' is not defined in module` 白屏并连续弹窗。`5c45f6a`（`00018-r2h`）改为内联 `class Promises { zip() { return new Promise((resolve) => get.zip(resolve)); } }` 后，`npm run check && npm test` **7/7 通过**，ESM 语法校验通过。
 - **线上复测通过**：`https://noname-server-xwbycsdhia-uw.a.run.app/` 无 JS 报错/无异常弹窗；主界面（`ol_bg.jpg` + 十周年UI/手杀风格）、`选项`/`武将`/`扩展` 菜单、WebSocket 联机大厅（`在线 (2)`）以及 8 人 `身份` 模式选将界面（龙框、`界孙休` 等）均正常渲染。
-- **上述修订的网页问题已在代码中处理，待部署复测**。顶栏为角标留位，新手向导可继续或跳过，开始按钮与设置分栏，联机大厅地址可换行。默认 8 人身份选将可直接点座位，超出可用高度时仍保留滚动。
+- **上述修订的网页问题已部署至 Cloud Run `noname-server-00019-82x`（`/api/status` 正常、`/favicon.ico` 返回 `204`），待公网浏览器复测**。顶栏为角标留位，新手向导可继续或跳过，开始按钮与设置分栏，联机大厅地址可换行。默认 8 人身份选将可直接点座位，超出可用高度时仍保留滚动。
 
 ### 其他待办
 - 幻法正专属图仍需等待上游补齐。升级客户端时复核图片路径和 polyfill.js 适配。公网图片加载速度受 CDN 网络影响，尚未实测上线效果。

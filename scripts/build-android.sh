@@ -10,9 +10,18 @@ ANDROID_DIR="${ROOT_DIR}/android"
 APP_MAIN="${ANDROID_DIR}/app/src/main"
 BUILD_DIR="${ANDROID_DIR}/build"
 ASSETS_WWW="${BUILD_DIR}/assets/www"
-DIST_DIR="${ROOT_DIR}/dist"
-APK_NAME="noname-shousha-v1.11.7.apk"
-KEYSTORE="${ANDROID_DIR}/release.keystore"
+
+# CI injects the release key only in a separate signing step.
+if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--prepare-only" ) ]]; then
+  echo "Usage: bash scripts/build-android.sh [--prepare-only]" >&2
+  exit 1
+fi
+if [[ $# -eq 0 ]]; then
+  if [[ ! -s "${ANDROID_KEYSTORE_PATH:-${ANDROID_DIR}/release.keystore}" || -z "${ANDROID_KEYSTORE_PASSWORD:-}" ]]; then
+    echo "缺少固定签名密钥或密码，请查看 LOCAL_DEVELOPMENT.md 第 5 节。" >&2
+    exit 1
+  fi
+fi
 
 if [[ ! -f "${ROOT_DIR}/public/noname/index.html" ]]; then
   echo "ERROR: public/noname not found. Run npm run setup:client first." >&2
@@ -21,7 +30,7 @@ fi
 
 echo "==> 清理并准备构建目录..."
 rm -rf "${BUILD_DIR}"
-mkdir -p "${BUILD_DIR}/res-compiled" "${BUILD_DIR}/gen" "${BUILD_DIR}/classes" "${BUILD_DIR}/dex" "${ASSETS_WWW}" "${DIST_DIR}"
+mkdir -p "${BUILD_DIR}/res-compiled" "${BUILD_DIR}/gen" "${BUILD_DIR}/classes" "${BUILD_DIR}/dex" "${ASSETS_WWW}"
 
 echo "==> 生成应用图标..."
 python3 - "${APP_MAIN}/res" <<'PY'
@@ -184,29 +193,6 @@ if [[ "${ANDROID_MOVE_ASSETS:-0}" == "1" ]]; then
   rm -rf "${BUILD_DIR}/assets"
 fi
 
-if [[ ! -f "${KEYSTORE}" ]]; then
-  echo "==> 生成本地签名密钥..."
-  keytool -genkeypair -v \
-    -keystore "${KEYSTORE}" \
-    -alias noname \
-    -keyalg RSA -keysize 2048 -validity 10000 \
-    -storepass android -keypass android \
-    -dname "CN=Noname Shousha,O=Community,C=CN" >/dev/null 2>&1
+if [[ $# -eq 0 ]]; then
+  bash "${ROOT_DIR}/scripts/sign-android.sh"
 fi
-
-echo "==> 签名并校验 APK (apksigner)..."
-OUTPUT_APK="${DIST_DIR}/${APK_NAME}"
-"${BUILD_TOOLS}/apksigner" sign \
-  --ks "${KEYSTORE}" \
-  --ks-key-alias noname \
-  --ks-pass pass:android \
-  --key-pass pass:android \
-  --v1-signing-enabled true \
-  --v2-signing-enabled true \
-  --v3-signing-enabled true \
-  --out "${OUTPUT_APK}" \
-  "${BUILD_DIR}/aligned.apk"
-
-"${BUILD_TOOLS}/apksigner" verify --verbose "${OUTPUT_APK}" | head -n 10
-ls -lh "${OUTPUT_APK}"
-echo "==> 构建完成: ${OUTPUT_APK}"

@@ -13,7 +13,7 @@
 1. **禁止擅自升级流程或安全门槛**：除非用户明确要求，否则不要把现有的签名、构建、测试、CI/CD 或发布流程改成“更严格 / 必须手动配置”的模式。
 2. **禁止过度设计与自我加戏**：只完成用户明确要求的改动；不要顺手重构无关配置、新增阻断性检查、拆分额外的包名/环境或擅自引入新流程。
 3. **遇阻先问，不擅自改方案**：发现环境限制、缺失配置或潜在风险时，**先简明说明现状、影响和可选方案，等用户拍板后再改**；不要自作主张改掉流程然后留一堆交接文档。
-4. **发布与构建沿用现有方式**：不要因为“最佳实践”而主动阻断现有的构建/发版路径；如需切换为更严格的正式方案（如正式签名、新校验、新发布流），必须先获得用户明确确认。
+4. **用户明确要求安卓不再用临时签名**。全量和精简包共用同一把长期密钥，禁止重新生成或回退到临时签名。密钥、密码缺失或证书不符时停止签名，先找回原密钥。其他构建与发布流程沿用现有方式。
 5. **用户明确要求每次更新都写交接**。每次完成更新后、回复用户前，必须同步写入 `AGENT.md` 第 7 节和 `CHANGELOG.md`。包括仅本地的修改、小修、配置、文档、构建、发布和部署，不等提交或发版。记录改了什么、验证结果、发布状态和未完成事项。修订号或待办有变化时同步更新对应章节。
 
 > 执行口径：严格按本文件约束执行，只做用户明确要求的事，沿用现有构建和发布流程，不要擅自加门槛或改签名/CI 策略；有风险或需要取舍的地方先问用户。
@@ -84,7 +84,8 @@ noname-server/
 │   ├── prepare-desktop.mjs    # 桌面暂存目录的扩展配置、联机编辑器、菜单版本
 │   ├── prepare-android.mjs    # APK 暂存目录的脚本与样式补丁
 │   ├── extract-zip.mjs        # 通用解压辅助脚本
-│   └── build-android.sh       # 使用 aapt2/javac/d8/zipalign/apksigner 离线构建并签名 APK（支持 ANDROID_MOVE_ASSETS=1）
+│   ├── build-android.sh       # 构建 APK，默认调用签名脚本，CI 用 --prepare-only 分离构建步骤
+│   └── sign-android.sh        # 全量和精简共用长期签名，核对证书 SHA-256
 ├── android/                   # 独立离线 Android WebView 壳工程（com.noname.shousha）
 │   └── app/src/main/
 │       ├── AndroidManifest.xml
@@ -173,7 +174,7 @@ noname-server/
 - **贴图代理与离线缓存（`v1.11.7-shousha.4`）**：`shouldInterceptRequest` 不自动跟随 `302` 重定向，因此 `LocalAssetServer.java` 使用 `proxyCdnWithCache`（`HttpURLConnection` 返回 `200 OK` + SHA-256 原子缓存至 `getCacheDir()/cdn_cache/`）。同时屏蔽 `千幻聆音` 资源向游戏 CDN 请求。
 - **全量离线与精简双包（`v1.11.7-shousha.5` / `.6` / `.7`）**：同一 Release 内同时产出 `noname-shousha-v1.11.7.apk`（`full` 全量离线）与 `noname-shousha-v1.11.7-core.apk`（`core` 精简）。
 - **Android 14/15/16 HyperOS 闪退修复**：`setContentView()` 之后再调 `getInsetsController()`；清单解析放后台线程；主框架 `onReceivedError` 与启动异常均有带「复制错误」按钮的弹窗兜底。
-- **签名提醒**：GitHub Actions 每次生成新的临时签名密钥，重装前若签名不同需先卸载旧版。
+- **固定签名**：shousha.10 之后由 GitHub Actions Secrets `ANDROID_KEYSTORE_BASE64` 和 `ANDROID_KEYSTORE_PASSWORD` 提供同一份 PKCS#12 密钥，别名 `noname`。公开证书 SHA-256 为 `7797a7978ddb6bfd9c093ebc187e77a8d24d023040cf7a5c7c94a3bf1fd55cc1`。详见 [本地开发交接第 5 节](LOCAL_DEVELOPMENT.md#5-安卓与发布)。shousha.10 及之前版本采用临时签名，首次迁移前先导出存档。
 
 ---
 
@@ -193,18 +194,23 @@ npm start
 npm run check
 npm test
 
-# 本地构建并签名 Android APK（输出到 dist/noname-shousha-v1.11.7.apk）
+# 先按 LOCAL_DEVELOPMENT.md 第 5 节设置固定密钥路径和密码
 npm run build:android
 
-# 仅供追溯已发版本。运行会覆盖同名 Release 附件，下次发版先更新标签和版本号
-gh workflow run build-android.yml --repo foralicce-max/noname-server --ref v1.11.7-shousha.10 -f mode=full
-gh workflow run build-android.yml --repo foralicce-max/noname-server --ref v1.11.7-shousha.10 -f mode=core
+# 仅验签，不上传。勿重跑旧标签的安卓工作流，旧脚本会生成临时密钥
+gh workflow run build-android.yml --repo foralicce-max/noname-server --ref main -f mode=full -f verify_only=true
+gh workflow run build-android.yml --repo foralicce-max/noname-server --ref main -f mode=core -f verify_only=true
+# 以下 Windows 命令仅供追溯，运行会覆盖同名 Release 附件
 gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref v1.11.7-shousha.10 -f mode=core -f tag=v1.11.7-shousha.10
 ```
 
 ---
 
 ## 7. 更新历史（按时间倒序）
+
+### 安卓固定签名（2026-12-31，未发布新安装包）
+- 按用户要求取消自动生成临时密钥。两种 APK 共用长期签名，密钥已保存在仓库外并配置到 GitHub Actions Secrets。签名步骤校验证书指纹，只允许验签成功的 APK 进入 dist。手动运行可选 `verify_only=true`，跳过发布。
+- 本地检查及 17 项测试通过，已模拟缺密钥、错密码、错证书、验签失败和成功。待 GitHub Actions 验证两种资源模式。shousha.10 及 Cloud Run 保持不变。
 
 ### [v1.11.7-shousha.10 三包正式版](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.10)（2026-12-31）
 - 先推送源码 `14fe672` 至 main，再从该提交打标签。联机选座、2v2 组队、十周年 UI 重铸与无懈响应修复已发布。构建前 check 和 17 项测试通过。
@@ -319,4 +325,4 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref v1.11
 - v1.11.7-shousha.8 已发三包。待 Windows 和安卓真机验证，旧版桌面存档按最近写入的数据库选择，不能保证找回所有历史设置。
 - 幻法正专属图仍需等待上游补齐。升级客户端时复核图片路径和 polyfill.js 适配。公网图片加载速度受 CDN 网络影响，尚未实测上线效果。
 - **Android 外部目录导入**：可按需为 APK 增加外部目录覆写 + 一键导入皮肤/扩展 ZIP 功能。
-- **其他可选**：联机端允许 1 名真人房主直接带 AI 开局、Cloud Run 绑定免费 `.cloud.run` 短域名、将 Android 签名密钥改为 GitHub Actions Secret 持久化。
+- **其他可选**：联机端允许 1 名真人房主直接带 AI 开局、Cloud Run 绑定免费 `.cloud.run` 短域名。

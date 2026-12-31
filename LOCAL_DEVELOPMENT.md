@@ -89,16 +89,27 @@ npx --yes electron@33.2.1 "--user-data-dir=$profile" "$stage"
 
 ## 5. 安卓与发布
 
+**从 shousha.10 之后的版本起，安卓全量和精简包必须使用同一把长期密钥。** 不重跑旧标签的安卓工作流，不生成临时替代密钥。首次从旧签名迁移前先导出存档，确认备份可用后再卸载旧版。
+
+- GitHub Actions 在签名步骤读取 `ANDROID_KEYSTORE_BASE64` 和 `ANDROID_KEYSTORE_PASSWORD` 两个仓库 Secret。PKCS#12 密钥别名为 `noname`，库密码和密钥密码相同。证书有效至 2076-12-31，公开指纹见 [签名脚本](scripts/sign-android.sh)。
+- 本机密钥保存在 `%USERPROFILE%\.android\noname-shousha\release.keystore`，同目录 `password.dpapi` 由当前 Windows 用户加密。换机前在原账户下备份密钥库，并将解密后的密码另存到安全的密码管理器。单独复制 DPAPI 文件不能保证在新机器上恢复密码。任何密钥、密码和备份都不要提交到 Git。
+- 手动运行安卓工作流时勾选「只构建并校验 APK 签名」即可验证，不会更改 Release。正式发版前先更新版本号、versionCode 和发布标签，再从包含固定签名脚本的新标签构建。
+
 安卓建议使用 Linux 或 WSL 的独立源码副本，准备 Bash、Python 3、JDK 21、Android SDK Platform 35 和 Build Tools 35.0.0，设置 `ANDROID_SDK_ROOT`。在该副本安装 npm 依赖后执行以下命令。全量版将第一行换成 `npm run setup:web:full`。
 
 ```sh
 npm run setup:web
 npm run setup:qhly
-npm run build:android
+(
+  export ANDROID_KEYSTORE_PATH="/path/to/release.keystore"
+  read -rsp "签名密码 " ANDROID_KEYSTORE_PASSWORD
+  export ANDROID_KEYSTORE_PASSWORD
+  npm run build:android
+)
 ```
 
 - 输出到 `dist/noname-shousha-v1.11.7.apk`。本地脚本对两种模式使用同一个文件名，保留两包时先另存第一份。CI 的 `ANDROID_MOVE_ASSETS=1` 会移动客户端目录，本地默认复制即可。
-- 包名 `com.noname.shousha`。本地签名文件是 `android/release.keystore`，妥善备份，勿提交。CI 沿用临时签名，升级前先导出存档，签名不同时无法覆盖安装。
+- 包名 `com.noname.shousha`。把示例中的路径换成长期密钥的实际路径，未设置时默认读取 `android/release.keystore`。缺失时停止构建，不会自动生成密钥。
 - [Windows 工作流](.github/workflows/build-desktop.yml) 手动触发。[安卓工作流](.github/workflows/build-android.yml) 支持手动运行，推送 `v*` 标签也可能触发。两者会向 GitHub Release 上传文件并覆盖同名附件。**只做本地调试时不用触发发布。** 下次发版先核对标签、版本号、目标平台和 APK 的 versionCode。
 
 ## 6. 已知风险与交接边界

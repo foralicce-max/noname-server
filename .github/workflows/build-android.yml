@@ -11,6 +11,10 @@ on:
         options:
           - full
           - core
+      verify_only:
+        description: "只构建并校验 APK 签名，不发布或覆盖 Release 附件"
+        type: boolean
+        default: false
   push:
     tags:
       - "v*"
@@ -56,12 +60,28 @@ jobs:
           npm run setup:qhly
           df -h
 
-      - name: Build & sign Android APK
+      - name: Build unsigned Android APK
+        run: ANDROID_MOVE_ASSETS=1 bash scripts/build-android.sh --prepare-only
+
+      - name: Sign APK and verify release certificate
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          ANDROID_MOVE_ASSETS=1 bash scripts/build-android.sh
+          set -euo pipefail
+          umask 077
+          : "${ANDROID_KEYSTORE_BASE64:?Missing ANDROID_KEYSTORE_BASE64}"
+          : "${ANDROID_KEYSTORE_PASSWORD:?Missing ANDROID_KEYSTORE_PASSWORD}"
+          ANDROID_KEYSTORE_PATH="$(mktemp "$RUNNER_TEMP/noname.XXXXXXXX")"
+          export ANDROID_KEYSTORE_PATH
+          trap 'rm -f -- "$ANDROID_KEYSTORE_PATH"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          unset ANDROID_KEYSTORE_BASE64
+          bash scripts/sign-android.sh
           rm -rf android/build
 
       - name: Publish GitHub Release
+        if: ${{ !inputs.verify_only }}
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD_MODE: ${{ github.event.inputs.mode || 'full' }}

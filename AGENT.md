@@ -42,7 +42,7 @@
   - 联机状态与指引面板：`https://noname-server-xwbycsdhia-uw.a.run.app/panel`
   - 推荐联机地址：`wss://noname-server-xwbycsdhia-uw.a.run.app/ws`
   - 兼容根路径联机地址：`wss://noname-server-xwbycsdhia-uw.a.run.app`
-- **Cloud Run 当前最新修订**：`noname-server-00019-82x`（基于 `675a1a6`；在 `00018-r2h` 基础上新增 `src/web-layout.css` 修复顶栏角标重叠/新手向导按钮/“启”按钮分栏/长地址换行/8 人选将座位直接显示、精简版武将 JPG 直连 CDN、`幻法正` 回退普通 `法正` 原画、补齐 browser 初始化入口及 `/favicon.ico` `204`）
+- **Cloud Run 当前最新修订**：`noname-server-00020-qn7`（基于 `14fe672`；已部署联机选座、2v2/3v3 组队、十周年 UI 联机铁索重铸与无懈可击响应修复；`npm run check && npm test` **17/17 通过**；线上 `/api/status` 返回 `clientReady: true`，`/favicon.ico` `204`，`/noname/room-seats.js` `200`）
   - 历史压缩实测（含旧版千幻资源）：`service-worker.js` `4.30 MB → 1.07 MB`（-75.1%），`character/offline.js` `431 KB → 355 KB`（`br`），`千幻聆音/extension/content.js` `726.8 KB → 94.1 KB`（-87%），`/` 二次协商 `304` `0 B`。
 - **注意**：`/healthz` 在 Cloud Run 线上可能被平台保留路径拦截返回 `404`，线上存活检查请用 `/api/status`。
 - **Starter Tier 部署约束（务必遵守）**：
@@ -206,13 +206,14 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref v1.11
 
 ## 7. 更新历史（按时间倒序）
 
-### v1.11.7-shousha.10 正式版准备
-- 同步联机选座、2v2 组队、重铸与无懈响应修复，统一安卓和 Windows 版本与工作流目标。构建前 17 项测试通过。沿用原签名和发布流程，Cloud Run 由仓库主人另行部署。
+### v1.11.7-shousha.10 正式版准备（网页端已部署 Cloud Run `noname-server-00020-qn7` — 2026-12-31 UTC）
+- 同步联机选座、2v2 组队、重铸与无懈响应修复，统一安卓和 Windows 版本与工作流目标。构建前 17 项测试通过。沿用原签名和发布流程。
+- 网页端已基于 `14fe672` 部署 Cloud Run `noname-server-00020-qn7`（100% 流量）；线上探活 `/api/status` 返回 `clientReady: true`、`/favicon.ico` 返回 `204`、`/noname/room-seats.js` 返回 `200`。安卓与 Windows `shousha.10` 安装包尚未发版。
 
 ### 十周年 UI 联机重铸与无懈提示修复（本地，基于 264f9b5 和选座改动）
 - 复现客机手持铁索连环、引擎已提供 `_recasting` 却只显示结束回合的情况。通过引擎联机扩展加载流程恢复 lbtn，手杀风格联机按钮改用本地文字，修正铁索与重铸提示。另修复无懈响应时客机读取缺失的父事件 state 连续弹错。
 - Windows 下 check 及 17 项测试通过。Chrome 两个独立会话使用固定测试手牌、阻断外部素材请求，验证 2v2 房主与触屏客机在手杀、十周年风格下重铸与取消。另验证正常连环、杀闪、无懈与反无懈、弃牌和回合交接。安卓暂存资源注入及语法检查通过。
-- 本地预览已更新。未发布客户端或推送 GitHub，Cloud Run 上次记录仍为 `noname-server-00019-82x`。
+- 本地预览已更新。未发布客户端安装包，网页端已随 `14fe672` 部署为 `noname-server-00020-qn7`。
 
 ### 明确每次更新的交接要求（本地文档）
 - 按用户要求统一了本地接手入口、工作规则和更新日志的记录范围。已核对上次联机选座在两份记录中都有条目。本次仅更新文档，未发版或部署。
@@ -256,6 +257,13 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref v1.11
 - **`v1.11.7-shousha`**（`2026-12-27`）：首个独立离线版 APK。
 
 ### Git 提交历史
+- `14fe672` — `feat: enable online seat selection and repair decadeUI actions for shousha.10`（部署 Cloud Run `noname-server-00020-qn7`）
+- `264f9b5` — `docs: add local development handoff and align platform setup notes`
+- `b2fea86` — `docs: record shousha.9 Windows release and desktop checks`
+- `4249bd2` — `fix(desktop): make online settings rows clickable with explicit editors in shousha.9`
+- `a1ae585` — `docs: record shousha.8 desktop and Android release verification`
+- `2b41481` — `fix(clients): persist Electron game origin and sync UI and asset fixes in shousha.8`
+- `5e0b050` — `docs: require recording every update in handoff docs and log 00019-82x deployment`
 - `675a1a6` — `fix(web): restore tutorial controls, separate menu actions and streamline portrait loading`（部署 Cloud Run `noname-server-00019-82x`）
 - `1222c25` — `docs: add highest-priority Agent hard constraints to AGENT.md`
 - `7712a44` — `docs: record Promises SyntaxError fix (5c45f6a) and 00018-r2h browser test findings in AGENT.md`

@@ -1,5 +1,7 @@
 # 无名杀 · 本地开发交接
 
+> **用户明确要求：每次更新都要写交接。** 开工前先读本文件和 [AGENT.md](AGENT.md)。每次更新完成后、回复用户前，同步写入 [AGENT.md 第 7 节](AGENT.md#7-更新历史按时间倒序) 和 [CHANGELOG.md](CHANGELOG.md)。仅本地修改、小修和文档更新也要记录，不等发版。
+
 从 [main 分支](https://github.com/foralicce-max/noname-server/tree/main) 开始日常开发。想复现某个已发布版本时，按下表找对应提交。**Windows、安卓和公网服务目前用的是三个不同版本。**
 
 | 目标 | 已知基线 | 开发时注意 |

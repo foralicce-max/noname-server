@@ -128,6 +128,33 @@ test("panel UI assets load cleanly with proper headers", async () => {
 	assert.match(jsRes.headers.get("content-type") || "", /text\/javascript/);
 });
 
+test("waiting room, player mapping and both 2v2 routes load the seat patches", async () => {
+	const read = async route => {
+		const response = await fetch(baseUrl + route);
+		assert.equal(response.status, 200);
+		assert.equal(response.headers.get("cache-control"), "no-cache");
+		return response.text();
+	};
+	const html = await read("/");
+	const { imports } = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
+	assert.ok(html.includes(".room-seat-hint"));
+	for (const route of ["/noname/ui/create/index.js", "/noname/game/index.js"]) {
+		assert.ok(html.includes(`src=".${imports[route]}"`));
+	}
+	assert.match(await read("/noname/room-seats.js"), /export function mountSeats/);
+	assert.ok((await read(imports["/noname/ui/create/index.js"])).includes("mountSeats(game, lib, ui, _status);"));
+	const engine = await read(imports["/noname/game/index.js"]);
+	assert.ok(engine.includes('game.broadcast("updateWaiting", map, game.connectPlayers.picker?.sync());'));
+	assert.ok(engine.includes("const seating = seatMap("));
+	assert.ok(engine.includes("seating ? game.players[seating.positions[i]] : list.randomRemove()"));
+	const versus = await read(imports["/mode/versus.js"]);
+	assert.equal(versus, await read("/mode/versus/index.js"));
+	const two = versus.slice(versus.indexOf("chooseCharacterOL2: () =>"), versus.indexOf("chooseCharacterOL1: () =>"));
+	assert.ok(two.includes("game.players[_status.roomFirstSeat ?? 0]"));
+	assert.ok(two.includes("fixed ? !bool : Math.random() < 0.5"));
+	assert.ok(two.includes("fixed ? ref : game.players.randomGet()"));
+});
+
 test("Noname web client compatibility shims work properly", async () => {
 	// Root index.html injects client-bridge.js
 	const rootRes = await fetch(`${baseUrl}/`);
@@ -261,6 +288,52 @@ test("read-only FS endpoints, write rejection, path traversal guard, and CDN red
 	});
 	assert.equal(removedExtRes.status, 404);
 	assert.equal(removedExtRes.headers.get("location"), null);
+});
+
+test("online decadeUI loads action controls before arenaReady and keeps card actions readable without CDN", async () => {
+	const html = await (await fetch(baseUrl)).text();
+	const { imports } = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
+	const readModule = async file => {
+		const route = "/extension/十周年UI/" + file;
+		assert.ok(imports[route]?.startsWith(route + "?v="), file);
+		const response = await fetch(baseUrl + imports[route]);
+		assert.equal(response.status, 200);
+		assert.equal(response.headers.get("cache-control"), "no-cache");
+		return response.text();
+	};
+	const entry = await readModule("extension.js");
+	assert.match(entry, /connect: true,[\s\S]*arenaReady\(\)[\s\S]*online-shousha/);
+	const controls = await readModule("ui/lbtn/skins/shousha.js");
+	assert.ok(controls.includes('ui.skills2.skills.filter(skill => skill === "_recasting")'));
+	assert.ok(controls.includes("ui.click.skill(this.link)"));
+	for (const label of ["重铸", "确定", "取消"]) {
+		assert.ok(controls.includes(`_status.connectMode ? "${label}" :`));
+	}
+	const hooks = await readModule("src/core/hooks.js");
+	assert.ok(hooks.includes('ui.selected.targets.length ? "取消" : "结束出牌"'));
+	const prompt = await readModule("src/ui/cardPrompt.js");
+	assert.ok(prompt.includes('_status.connectMode && event.skill === "_recasting"'));
+	assert.ok(prompt.includes("先点「重铸」再选牌"));
+});
+
+test("Wuxie prompts work for remote, local, countered and incomplete events", async () => {
+	// Run the served prompt formatter with just its translation dependencies.
+	const response = await fetch(baseUrl + "/extension/十周年UI/src/ui/cardPrompt.js");
+	const source = (await response.text()).replace(
+		'import { lib, game, ui, get, _status } from "noname";',
+		"const game = {}, get = { translation: String, slimNameHorizontal: String };",
+	);
+	const module = await import("data:text/javascript;base64," +
+		Buffer.from(source + "\nexport { buildWuxieTipText };").toString("base64"));
+	const text = event => module.buildWuxieTipText(event).map(part => part.text).join("");
+	const map = { player: "甲", target: "乙", card: { name: "铁索连环" }, state: 1 };
+	const remote = text({ info_map: map });
+	assert.match(remote, /甲对乙使用的铁索连环即将生效/);
+	assert.equal(text({ getParent: () => ({ _info_map: map }) }), remote);
+	assert.match(text({ info_map: { state: -1, _source: map } }), /铁索连环即将失效/);
+	assert.match(text({ info_map: { target: "乙", isJudge: true, card: { name: "乐不思蜀" } } }), /乙的乐不思蜀/);
+	assert.equal(text({ prompt: "<b>等待响应</b>" }), "等待响应");
+	assert.match(text({}), /无懈可击/);
 });
 
 test("Shousha UI (decadeUI) defaults, virtual manifest, local Spine, and CDN routing work", async () => {

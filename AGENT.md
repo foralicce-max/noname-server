@@ -14,7 +14,7 @@
 2. **禁止过度设计与自我加戏**：只完成用户明确要求的改动；不要顺手重构无关配置、新增阻断性检查、拆分额外的包名/环境或擅自引入新流程。
 3. **遇阻先问，不擅自改方案**：发现环境限制、缺失配置或潜在风险时，**先简明说明现状、影响和可选方案，等用户拍板后再改**；不要自作主张改掉流程然后留一堆交接文档。
 4. **发布与构建沿用现有方式**：不要因为“最佳实践”而主动阻断现有的构建/发版路径；如需切换为更严格的正式方案（如正式签名、新校验、新发布流），必须先获得用户明确确认。
-5. **每次更新必须写入交接记录**：每次完成改动、修复、构建、发布或线上部署后，都必须同步更新 `AGENT.md`（当前修订号、更新历史、待办）与 `CHANGELOG.md`，确保交接记录始终是最新的。
+5. **用户明确要求每次更新都写交接**。每次完成更新后、回复用户前，必须同步写入 `AGENT.md` 第 7 节和 `CHANGELOG.md`。包括仅本地的修改、小修、配置、文档、构建、发布和部署，不等提交或发版。记录改了什么、验证结果、发布状态和未完成事项。修订号或待办有变化时同步更新对应章节。
 
 > 执行口径：严格按本文件约束执行，只做用户明确要求的事，沿用现有构建和发布流程，不要擅自加门槛或改签名/CI 策略；有风险或需要取舍的地方先问用户。
 
@@ -27,8 +27,8 @@
 - **核心原则**：
   - Git 仓库保持轻量，**不提交** `node_modules/`、`public/noname/`、`dist/`、`android/build/`、`*.apk`、`*.keystore`、`.firebaserc`、`.env*`。
   - 每次新环境拉取后运行 `npm install && npm run setup:web` 即可还原运行环境（全量包用 `npm run setup:web:full`）。
-  - 修改服务端逻辑后必须保持 `npm run check && npm test` 全部通过（当前 **10/10** 用例）。
-  - **版本更新记录约定（必须遵守）**：每次发布新版本或合入重要功能/修复，都**必须同步更新**仓库根目录的 `CHANGELOG.md` 以及本文档（`AGENT.md`）的第 5.3 / 第 7 节。
+  - 修改服务端逻辑后必须保持 `npm run check && npm test` 全部通过（当前 **17/17** 用例）。
+  - **更新记录**按上方第 5 条执行。涉及安卓打包时同时核对第 5.3 节。
 
 ---
 
@@ -73,7 +73,8 @@ noname-server/
 │   ├── server.js              # HTTP + WebSocket 单端口复用与优雅关闭（含 closeIdleConnections）
 │   ├── noname-ws.js           # 官方 libnoname/noname packages/server 联机大厅协议（25s 心跳，脱敏快照）
 │   ├── http-handler.js        # 静态资源、压缩、只读 FS API、CDN 分流和运行时补丁
-│   ├── client-patches.js      # 共享加载器重试和 Promises 修复
+│   ├── client-patches.js      # 共享加载器重试、Promises 修复、联机选座和十周年 UI 操作补丁
+│   ├── room-seats.js / .css   # 等候区选座、换座申请和开局座次映射
 │   ├── web-layout.css         # 网页、桌面和安卓复用的界面修复
 │   └── panel/                 # /panel 实时状态与连接指引页面（index.html / styles.css / app.js）
 ├── scripts/
@@ -100,7 +101,7 @@ noname-server/
 ├── .github/workflows/
 │   ├── build-android.yml      # GitHub Actions 构建并发布 Android APK（full/core）到 Releases
 │   └── build-desktop.yml      # GitHub Actions 构建并发布 Windows x64 便携版到指定版本 Release
-├── test/                      # server.test.mjs 与 profile.test.mjs 共 10 个用例
+├── test/                      # server、profile 与 room-seats 共 17 个用例
 ├── package.json
 ├── CHANGELOG.md               # 版本更新记录（每次发版必须同步更新）
 ├── LOCAL_DEVELOPMENT.md       # 本地开发交接与调试步骤
@@ -154,12 +155,15 @@ noname-server/
 ### 5.2 联机规则提醒
 - 服务端同时接受 `/ws`、`/ws/` 与 `/` 的 WebSocket 升级连接，默认 `25s` 心跳保活。
 - 默认开局至少需要 **2 名真人玩家**（房主 + 1 客机），空位可由 AI 补位。
+- 等候区点座位按钮固定座次。2v2 的 1、4 号同队，2、3 号同队，1 号先手。3v3 按奇偶位分队。其他模式只固定相对座次，身份和先手沿用各自规则。没人选座或房主恢复随机时走原版流程。
+- 房主客户端用 `updateWaiting` 的附加参数同步座次，客机通过 `chooseRoomSeat` 发送目标和版本号。保持 `connectPlayers[0]` 为房主，显示位置与连接顺序分离。升级上游需复核 `connectPlayers`、`randomMapOL` 和 `chooseCharacterOL2` 三处注入。
+- 十周年 UI 联机启动必须等异步 content 加载完再创建 arena。扩展入口增加 `connect: true`，避免 lbtn 注册到已经删除的 `lib.arenaReady`。保留原生 `_recasting` 流程，联机不能按单机的零目标重铸处理。无懈提示优先取当前事件的 `info_map`，客机上可能没有父事件 `_info_map`。
 
 ### 5.3 Android 离线 APK 打包踩坑点
-- 本地打包建议使用独立副本，完整准备与签名注意事项见 [本地开发交接](LOCAL_DEVELOPMENT.md)。本次文档交接没有更新 APK 或签名。
-- shousha.9 只更新 Windows。安卓仍在 shousha.8，两个工作流的发布标签各自独立。
+- 本地打包建议使用独立副本，完整准备与签名注意事项见 [本地开发交接](LOCAL_DEVELOPMENT.md)。联机选座及十周年 UI 修复由 prepare-android.mjs 在暂存目录写入共享模块、样式和引擎补丁，尚未发布 APK。
+- shousha.10 统一 Windows 和安卓两种资源包的标签。推送标签触发全量 APK，精简 APK 和 Windows 工作流从同一标签手动触发。
 - 安卓在打包暂存目录运行 prepare-android.mjs，复用网页 CSS 和脚本补丁，保留 WebView 磁盘缓存。离线包工作流单独安装千幻聆音，本地模拟打包先在客户端目录执行 npm run setup:qhly。
-- **包名与版本**：`com.noname.shousha`，当前 `versionCode="11114"`、`versionName="1.11.7-shousha.8"`（`minSdk 24`，`targetSdk 35`，`sensorLandscape`）。
+- **包名与版本**：`com.noname.shousha`，当前 `versionCode="11115"`、`versionName="1.11.7-shousha.10"`（`minSdk 24`，`targetSdk 35`，`sensorLandscape`）。
 - **`aapt2` 会静默跳过以 `.` 开头的文件/目录**：`scripts/build-android.sh` 会自动重命名：
   - `node_modules/.pnpm` → `node_modules/_pnpm`
   - `.decadeui-manifest.json` → `decadeui-manifest.json`
@@ -184,7 +188,7 @@ npm run setup:web
 npm run setup:web:full
 npm run setup:qhly
 
-# 本地启动 / 语法检查 / 集成测试（10 个用例）
+# 本地启动 / 语法检查 / 集成测试（17 个用例）
 npm start
 npm run check
 npm test
@@ -195,12 +199,27 @@ npm run build:android
 # 仅供追溯已发版本。运行会覆盖同名 Release 附件，下次发版先更新标签和版本号
 gh workflow run build-android.yml --repo foralicce-max/noname-server --ref main -f mode=full
 gh workflow run build-android.yml --repo foralicce-max/noname-server --ref main -f mode=core
-gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref main -f mode=core -f tag=v1.11.7-shousha.9
+gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref v1.11.7-shousha.10 -f mode=core -f tag=v1.11.7-shousha.10
 ```
 
 ---
 
 ## 7. 更新历史（按时间倒序）
+
+### v1.11.7-shousha.10 正式版准备
+- 同步联机选座、2v2 组队、重铸与无懈响应修复，统一安卓和 Windows 版本与工作流目标。构建前 17 项测试通过。沿用原签名和发布流程，Cloud Run 由仓库主人另行部署。
+
+### 十周年 UI 联机重铸与无懈提示修复（本地，基于 264f9b5 和选座改动）
+- 复现客机手持铁索连环、引擎已提供 `_recasting` 却只显示结束回合的情况。通过引擎联机扩展加载流程恢复 lbtn，手杀风格联机按钮改用本地文字，修正铁索与重铸提示。另修复无懈响应时客机读取缺失的父事件 state 连续弹错。
+- Windows 下 check 及 17 项测试通过。Chrome 两个独立会话使用固定测试手牌、阻断外部素材请求，验证 2v2 房主与触屏客机在手杀、十周年风格下重铸与取消。另验证正常连环、杀闪、无懈与反无懈、弃牌和回合交接。安卓暂存资源注入及语法检查通过。
+- 本地预览已更新。未发布客户端或推送 GitHub，Cloud Run 上次记录仍为 `noname-server-00019-82x`。
+
+### 明确每次更新的交接要求（本地文档）
+- 按用户要求统一了本地接手入口、工作规则和更新日志的记录范围。已核对上次联机选座在两份记录中都有条目。本次仅更新文档，未发版或部署。
+
+### 联机选座与 2v2 组队（本地，基于 264f9b5）
+- 等候区增加入座、换座申请、房主调位和恢复随机。网页与 Windows 通过 HTTP 加载同一套补丁，安卓在打包时注入。未发布安装包，Cloud Run 记录仍为 `noname-server-00019-82x`。
+- Windows 本地使用 Node 24 和 pnpm 执行 check、test，15/15 通过。Chrome 多窗口实测两真人加 AI、满房互换、房主换到三号位、触屏申请、恢复随机后重新固定，进入选将时座号与友敌关系一致。另测身份局关闭一席后七人入场。安卓暂存文件注入和语法检查通过。
 
 ### 本地开发交接（基于 main 的 b2fea86）
 - 新增 [本地开发交接](LOCAL_DEVELOPMENT.md)，整理网页、Windows 和安卓的源码边界、调试、资源与发布步骤，修正 README 及交接文档中旧版网页默认安装千幻、桌面端口和测试数量说明。
@@ -282,6 +301,7 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref main 
 - **上述修订的网页问题已部署至 Cloud Run `noname-server-00019-82x`（`/api/status` 正常、`/favicon.ico` 返回 `204`），待公网浏览器复测**。顶栏为角标留位，新手向导可继续或跳过，开始按钮与设置分栏，联机大厅地址可换行。默认 8 人身份选将可直接点座位，超出可用高度时仍保留滚动。
 
 ### 其他待办
+- lbtn 的 initArenaReady 报错已在本地修复。发布前复测 Windows 便携版和安卓真机混合联机的选座、重铸、无懈与断线重连。各模式、武将和扩展组合尚未穷尽验证。
 - 接手本地开发后优先用上述指南在目标电脑验证。Windows PowerShell 示例待本机实测，原生客户端的真机回归仍保留。
 - Windows shousha.9 待真机复核。测试环境 Electron 无法直接验证 CDN 证书，头像缩略图使用从 CDN 下载的赵云原画本地回放，搜索、选择和保存无需图片加载成功。
 - v1.11.7-shousha.8 已发三包。待 Windows 和安卓真机验证，旧版桌面存档按最近写入的数据库选择，不能保证找回所有历史设置。

@@ -9,6 +9,33 @@
 	pointer-events: auto;
 }
 
+/* The Shousha skin puts the entire action label in a CDN image. Keep
+   controls readable on a slow/offline client, with the native hit targets. */
+.online-shousha #arena #dui-controls .lbtn-confirm > :is(.primary, .primary2, .recasting-btn) {
+	box-sizing: border-box;
+	align-items: center;
+	justify-content: center;
+	min-width: 110px !important;
+	height: 44px !important;
+	padding: 0 16px !important;
+	margin: 0 2px !important;
+	transform: none !important;
+	border: 1px solid #ebc885;
+	border-radius: 7px;
+	box-shadow: inset 0 0 0 2px #23120566, 0 2px 5px #0008;
+	background: linear-gradient(#805735, #43281b) !important;
+	font: bold 22px/1.2 "Microsoft YaHei", sans-serif !important;
+	color: #fff0c3;
+	text-shadow: 0 1px 2px #271500;
+	-webkit-text-stroke: 0;
+}
+.online-shousha #arena #dui-controls .lbtn-confirm > div.primary {
+	background: linear-gradient(#a64b32, #641f13) !important;
+}
+.online-shousha #arena #dui-controls .lbtn-confirm > div.recasting-btn {
+	background: linear-gradient(#386b76, #153946) !important;
+}
+
 /* Keep both shousha corner controls accessible alongside the web toolbar. */
 body:has(> img[src$="/uibutton/shenfen.png"]) #system1 {
 	margin-left: 84px;

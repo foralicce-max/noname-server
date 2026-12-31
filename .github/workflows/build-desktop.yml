@@ -14,7 +14,7 @@ on:
       tag:
         description: "要上传到的 Release 标签"
         required: false
-        default: "v1.11.7-shousha.9"
+        default: "v1.11.7-shousha.10"
         type: string
 
 permissions:
@@ -87,9 +87,9 @@ jobs:
       - name: Upload to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.inputs.tag || 'v1.11.7-shousha.9' }}
+          TAG: ${{ github.event.inputs.tag || 'v1.11.7-shousha.10' }}
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
-            --title "无名杀 · 手杀版 ${TAG} (Windows 电脑版)" \
-            --notes "Windows 专项修复。打开「开始 → 联机」，点击昵称、头像或大厅地址整行即可修改。头像支持搜索武将名或 ID。解压后运行 noname-shousha.exe，沿用已有设置。安卓用户请继续使用 [v1.11.7-shousha.8](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.8)。"
+            --title "无名杀 · 手杀版 ${TAG} 正式版（安卓全量、精简及 Windows x64）" \
+            --notes "新增联机选座与 2v2 组队，修复十周年 UI 重铸、操作按钮和无懈可击提示。安卓升级前请先导出存档，签名不同时需卸载旧版。"
           gh release upload "$TAG" "dist/${ZIP_NAME}" --clobber

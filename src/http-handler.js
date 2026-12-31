@@ -1,4 +1,4 @@
-import { patchLoader, patchGet } from "./client-patches.js";
+import { patchLoader, patchGet, patchClientEntry, clientPatches } from "./client-patches.js";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import fsp from "node:fs/promises";
@@ -9,6 +9,7 @@ import zlib from "node:zlib";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const panelDir = path.join(__dirname, "panel");
 const webLayout = fs.readFileSync(path.join(__dirname, "web-layout.css"), "utf8");
+const roomSeats = fs.readFileSync(path.join(__dirname, "room-seats.js"), "utf8");
 const COMPRESSIBLE_EXTS = new Set([".html", ".htm", ".js", ".mjs", ".cjs", ".ts", ".css", ".json", ".svg", ".txt", ".md"]);
 const MIN_COMPRESS_BYTES = 1024;
 const MAX_COMPRESS_SOURCE_BYTES = 8 * 1024 * 1024;
@@ -1023,6 +1024,18 @@ ${webLayout}
 			}
 		}
 
+		const clientRoute = pathname === "/mode/versus/index.js" ? "/mode/versus.js" : pathname;
+		if (clientRoute === "/noname/room-seats.js" || clientPatches.has(clientRoute)) {
+			const source = clientRoute === "/noname/room-seats.js" ? roomSeats :
+				await fsp.readFile(path.join(config.clientDir, clientRoute), "utf8").catch(() => null);
+			if (source) {
+				const patch = clientPatches.get(clientRoute);
+				return sendText(res, 200, "text/javascript; charset=utf-8", patch ? patch(source) : source, method, {
+					"Cache-Control": "no-cache",
+				});
+			}
+		}
+
 		// Fix upstream circular import TDZ crash: noname/get/index.js <-> noname/get/promises.js
 		if (pathname === "/noname/get/index.js") {
 			const getIndexPath = path.join(config.clientDir, "noname", "get", "index.js");
@@ -1054,7 +1067,7 @@ ${webLayout}
 			const indexPath = path.join(config.clientDir, "index.html");
 			try {
 				const rawHtml = await fsp.readFile(indexPath, "utf-8");
-				const patched = injectClientBridge(rawHtml);
+				const patched = injectClientBridge(patchClientEntry(rawHtml));
 				return sendText(res, 200, "text/html; charset=utf-8", patched, method, {
 					"Cache-Control": "no-cache",
 				});

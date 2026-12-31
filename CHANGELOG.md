@@ -1,20 +1,23 @@
 # 更新日志（CHANGELOG）
 
 > **每次更新都要同步写入本文件和 [AGENT.md](AGENT.md)**，包括本地小修和文档更新。尚未发布的变更标明“未发布”。
-> Android 离线版 APK 发布地址：[GitHub Releases](https://github.com/foralicce-max/noname-server/releases)
+> Windows 和安卓安装包见 [GitHub Releases](https://github.com/foralicce-max/noname-server/releases)。
 
 ---
 
-## v1.11.7-shousha.10 正式版准备（Android versionCode 11115）
+## [v1.11.7-shousha.10 正式版](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.10)（2026-12-31）
 
-安卓全量、精简和 Windows x64 便携版统一版本。安卓升级前请先导出存档，签名不一致时需卸载旧版。**网页端已于 2026-12-31 UTC 部署至 Cloud Run `noname-server-00020-qn7`（基于 `14fe672`，`npm run check && npm test` 17/17 通过，`/api/status` 返回 `clientReady: true`、`/favicon.ico` `204`、`/noname/room-seats.js` `200`）；安卓与 Windows 安装包尚未发版。**
+安卓全量版、安卓精简版和 Windows x64 便携版均从提交 [14fe672](https://github.com/foralicce-max/noname-server/commit/14fe672) 构建，已发布为 GitHub Latest。安卓 versionCode 为 11115，沿用临时签名。**升级前请先导出存档**，签名不一致时需卸载旧版。
+
+- 构建前检查和 17 项测试通过。从发布页下载三个安装包，逐一核对 SHA-256、版本、资源模式和联机补丁。Windows 与安卓真机混合联机仍待验证。
+- 网页端已于 2026-12-31 UTC 从 `14fe672` 部署至 Cloud Run `noname-server-00020-qn7`。复核 `/api/status` 返回 `clientReady: true`，`/favicon.ico` 返回 `204`，`/noname/room-seats.js` 返回 `200`。已同步下载入口、本地开发指南和交接记录。
 
 ### 十周年 UI 联机出牌
 
 - 修复房主或客机有铁索连环却没有重铸按钮的问题。出牌阶段先点「重铸」，再选牌并确认。普通选目标连环仍按原规则结算。
 - 手杀风格的重铸、确定、取消和结束出牌改用文字，避免图片没加载时按钮空白。修正联机重铸操作提示。
 - 修复客机响应无懈可击时连续弹错的问题。反无懈时会显示原锦囊即将失效。
-- 本地双端验证通过，已接入网页、Windows 共用服务和安卓打包脚本；网页端已上线 `noname-server-00020-qn7`，原生安装包未发版。
+- 本地浏览器双端验证通过，网页、Windows 和安卓均已发布修复。
 
 ### 交接要求
 
@@ -24,7 +27,7 @@
 
 - 联机等待房间可以点空位入座，满房时可申请换座，对方同意后交换。房主可依次点两名玩家的座位按钮直接调位，也能恢复随机开局。
 - 2v2 选座后，1、4 号位为 A 队，2、3 号位为 B 队，1 号位先手。3v3 按奇偶位标记队伍。空位保留 AI 补位，没人选座时沿用原来的随机规则。
-- 已接入网页、Windows 共用服务和安卓打包脚本；网页端已上线 `noname-server-00020-qn7`，原生安装包未发版。
+- 网页与 Windows 共用选座模块，安卓在打包时注入。
 
 ## 本地开发交接（文档更新）
 

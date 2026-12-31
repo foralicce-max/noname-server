@@ -52,7 +52,7 @@ npm start
 
 - 普通网页的 `setup:web` 与 `setup:web:full` 默认仅准备游戏和十周年 UI。Windows 和安卓工作流额外运行 `npm run setup:qhly`，并分别通过打包脚本与原生资源服务启用扩展。`deploy/Dockerfile` 也会下载扩展文件，网页服务没有自动开启千幻的配置注入。
 - [千幻聆音 4.16.1.10](https://github.com/dragonJadeRan/qianhuan_mine/tree/e38e0e63fd6fa301dccdd073f307c7771c3a5a3c) 提供换肤功能，上游未附带整套武将皮肤和配音。安装器校验下载文件，也可用 `QHLY_ZIP` 指定匹配的本地压缩包。
-- [Windows 便携版](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.9) 和 [安卓全量、精简版](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.8) 目前分开发版。见 [更新日志](CHANGELOG.md)。
+- [下载 v1.11.7-shousha.10 正式版](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.10)，包含 Windows x64 便携版、安卓全量版和精简版。安卓升级前请先导出存档。联机选座和十周年 UI 修复详见 [更新日志](CHANGELOG.md)。
 
 ## Docker / Docker Compose 自部署
 

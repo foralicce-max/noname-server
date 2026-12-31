@@ -160,7 +160,7 @@ noname-server/
 - 十周年 UI 联机启动必须等异步 content 加载完再创建 arena。扩展入口增加 `connect: true`，避免 lbtn 注册到已经删除的 `lib.arenaReady`。保留原生 `_recasting` 流程，联机不能按单机的零目标重铸处理。无懈提示优先取当前事件的 `info_map`，客机上可能没有父事件 `_info_map`。
 
 ### 5.3 Android 离线 APK 打包踩坑点
-- 本地打包建议使用独立副本，完整准备与签名注意事项见 [本地开发交接](LOCAL_DEVELOPMENT.md)。联机选座及十周年 UI 修复由 prepare-android.mjs 在暂存目录写入共享模块、样式和引擎补丁，尚未发布 APK。
+- 本地打包建议使用独立副本，完整准备与签名注意事项见 [本地开发交接](LOCAL_DEVELOPMENT.md)。联机选座及十周年 UI 修复由 prepare-android.mjs 在暂存目录写入共享模块、样式和引擎补丁，已随 shousha.10 两个 APK 发布。
 - shousha.10 统一 Windows 和安卓两种资源包的标签。推送标签触发全量 APK，精简 APK 和 Windows 工作流从同一标签手动触发。
 - 安卓在打包暂存目录运行 prepare-android.mjs，复用网页 CSS 和脚本补丁，保留 WebView 磁盘缓存。离线包工作流单独安装千幻聆音，本地模拟打包先在客户端目录执行 npm run setup:qhly。
 - **包名与版本**：`com.noname.shousha`，当前 `versionCode="11115"`、`versionName="1.11.7-shousha.10"`（`minSdk 24`，`targetSdk 35`，`sensorLandscape`）。
@@ -197,8 +197,8 @@ npm test
 npm run build:android
 
 # 仅供追溯已发版本。运行会覆盖同名 Release 附件，下次发版先更新标签和版本号
-gh workflow run build-android.yml --repo foralicce-max/noname-server --ref main -f mode=full
-gh workflow run build-android.yml --repo foralicce-max/noname-server --ref main -f mode=core
+gh workflow run build-android.yml --repo foralicce-max/noname-server --ref v1.11.7-shousha.10 -f mode=full
+gh workflow run build-android.yml --repo foralicce-max/noname-server --ref v1.11.7-shousha.10 -f mode=core
 gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref v1.11.7-shousha.10 -f mode=core -f tag=v1.11.7-shousha.10
 ```
 
@@ -206,20 +206,23 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref v1.11
 
 ## 7. 更新历史（按时间倒序）
 
-### v1.11.7-shousha.10 正式版准备（网页端已部署 Cloud Run `noname-server-00020-qn7` — 2026-12-31 UTC）
-- 同步联机选座、2v2 组队、重铸与无懈响应修复，统一安卓和 Windows 版本与工作流目标。构建前 17 项测试通过。沿用原签名和发布流程。
-- 网页端已基于 `14fe672` 部署 Cloud Run `noname-server-00020-qn7`（100% 流量）；线上探活 `/api/status` 返回 `clientReady: true`、`/favicon.ico` 返回 `204`、`/noname/room-seats.js` 返回 `200`。安卓与 Windows `shousha.10` 安装包尚未发版。
+### [v1.11.7-shousha.10 三包正式版](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.10)（2026-12-31）
+- 先推送源码 `14fe672` 至 main，再从该提交打标签。联机选座、2v2 组队、十周年 UI 重铸与无懈响应修复已发布。构建前 check 和 17 项测试通过。
+- GitHub Actions 的 [安卓全量](https://github.com/foralicce-max/noname-server/actions/runs/52872251757)、[安卓精简](https://github.com/foralicce-max/noname-server/actions/runs/52872253198) 和 [Windows x64 便携版](https://github.com/foralicce-max/noname-server/actions/runs/52872257067) 均成功。三个附件齐全，GitHub 已确认 Latest、非草稿、非预发布。发布页含选座方法、升级说明和 SHA-256。
+- 从发布页下载三包至本地 `dist/shousha.10/`，SHA-256 均与 GitHub 一致。已检查两份 APK 的版本、资源模式、签名块和选座、重铸、无懈补丁。已核对 Windows 版本和可执行文件路径，包内共享脚本和样式与源码一致。三包内千幻聆音均为 4.16.1.10。原生跨端联机仍待真机测试。
+- 同步 README、本地开发交接和更新日志。安卓沿用临时签名，升级前先导出存档。
+- 网页端已基于 `14fe672` 部署至 Cloud Run `noname-server-00020-qn7`（2026-12-31 UTC，部署记录显示 100% 流量）。本次复核 `/api/status` 返回 `clientReady: true`，`/favicon.ico` 返回 `204`，`/noname/room-seats.js` 返回 `200` 且含 `chooseRoomSeat`。
 
 ### 十周年 UI 联机重铸与无懈提示修复（本地，基于 264f9b5 和选座改动）
 - 复现客机手持铁索连环、引擎已提供 `_recasting` 却只显示结束回合的情况。通过引擎联机扩展加载流程恢复 lbtn，手杀风格联机按钮改用本地文字，修正铁索与重铸提示。另修复无懈响应时客机读取缺失的父事件 state 连续弹错。
 - Windows 下 check 及 17 项测试通过。Chrome 两个独立会话使用固定测试手牌、阻断外部素材请求，验证 2v2 房主与触屏客机在手杀、十周年风格下重铸与取消。另验证正常连环、杀闪、无懈与反无懈、弃牌和回合交接。安卓暂存资源注入及语法检查通过。
-- 本地预览已更新。未发布客户端安装包，网页端已随 `14fe672` 部署为 `noname-server-00020-qn7`。
+- 本地预览已更新，修复已随 shousha.10 发布，网页端已上线 `noname-server-00020-qn7`。
 
 ### 明确每次更新的交接要求（本地文档）
 - 按用户要求统一了本地接手入口、工作规则和更新日志的记录范围。已核对上次联机选座在两份记录中都有条目。本次仅更新文档，未发版或部署。
 
 ### 联机选座与 2v2 组队（本地，基于 264f9b5）
-- 等候区增加入座、换座申请、房主调位和恢复随机。网页与 Windows 通过 HTTP 加载同一套补丁，安卓在打包时注入。未发布安装包，Cloud Run 记录仍为 `noname-server-00019-82x`。
+- 等候区增加入座、换座申请、房主调位和恢复随机。网页与 Windows 通过 HTTP 加载同一套补丁，安卓在打包时注入。选座功能已随 shousha.10 发布，网页端已上线 `noname-server-00020-qn7`。
 - Windows 本地使用 Node 24 和 pnpm 执行 check、test，15/15 通过。Chrome 多窗口实测两真人加 AI、满房互换、房主换到三号位、触屏申请、恢复随机后重新固定，进入选将时座号与友敌关系一致。另测身份局关闭一席后七人入场。安卓暂存文件注入和语法检查通过。
 
 ### 本地开发交接（基于 main 的 b2fea86）
@@ -239,9 +242,10 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref v1.11
 - 精简版无本地立绘目录时由服务端调整 polyfill.js 的图片 URL，常规武将 JPG 直接请求已配置的 CDN。v1.11.7 缺少幻法正专属图，使用普通法正原画。网页补齐 browser 初始化模块入口，缺省 favicon 返回 204。
 - 本地 Chromium 验证了桌面点击、触屏模拟、8 人身份选将和长大厅地址。角标与法正图片用 CDN 实际文件在本地回放。已部署 Cloud Run `noname-server-00019-82x`（`npm run check && npm test` **9/9 通过**，`/api/status` 返回 `clientReady: true`，`/favicon.ico` 返回 `204`）。
 
-### GitHub Releases（Windows `v1.11.7-shousha.9`，安卓 `v1.11.7-shousha.8`，完整记录见 [CHANGELOG.md](CHANGELOG.md)）
+### GitHub Releases（完整记录见 [CHANGELOG.md](CHANGELOG.md)）
+- **[v1.11.7-shousha.10](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.10)**（三包正式版，2026-12-31，提交 `14fe672`）。Windows x64 便携版、安卓全量和精简版共用此标签，安卓 versionCode 11115。
 - **[v1.11.7-shousha.9](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.9)**（Windows，2026-12-29，提交 `4249bd2`）。首次任务 `52513150129` 卡在资源下载，重试进入打包后取消重复任务。任务 `52514065567` 成功发布，已回下载核对 SHA-256、菜单模块、入口版本、样式和编辑器。10 项自动化测试通过。Cloud Run 仍为 `noname-server-00019-82x`。
-- **[`v1.11.7-shousha.8`](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.8)**（安卓最新版，2026-12-29，提交 `2b41481`）
+- **[`v1.11.7-shousha.8`](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.8)**（三包，2026-12-29，提交 `2b41481`）
   - 安卓全量版 `52426244348`、安卓精简版 `52426248932`、Windows x64 `52426253440` 均成功，三个文件均已上传。回下载 Windows 和精简 APK 核对 SHA-256 与修复文件。未在 Windows 或安卓真机运行。
   - 10 项测试通过。另在 Linux Electron 重启后进入身份模式，昵称保留，千幻聆音正常加载。此发布未改动线上 Cloud Run。
 - **`v1.11.7-shousha.7`**（`2026-12-27`，**三包全部构建成功**）：
@@ -309,7 +313,7 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref v1.11
 - **上述修订的网页问题已部署至 Cloud Run `noname-server-00019-82x`（`/api/status` 正常、`/favicon.ico` 返回 `204`），待公网浏览器复测**。顶栏为角标留位，新手向导可继续或跳过，开始按钮与设置分栏，联机大厅地址可换行。默认 8 人身份选将可直接点座位，超出可用高度时仍保留滚动。
 
 ### 其他待办
-- lbtn 的 initArenaReady 报错已在本地修复。发布前复测 Windows 便携版和安卓真机混合联机的选座、重铸、无懈与断线重连。各模式、武将和扩展组合尚未穷尽验证。
+- lbtn 的 initArenaReady 修复已随 shousha.10 发布。待 Windows 便携版和安卓真机混合联机复测选座、重铸、无懈与断线重连。各模式、武将和扩展组合尚未穷尽验证。
 - 接手本地开发后优先用上述指南在目标电脑验证。Windows PowerShell 示例待本机实测，原生客户端的真机回归仍保留。
 - Windows shousha.9 待真机复核。测试环境 Electron 无法直接验证 CDN 证书，头像缩略图使用从 CDN 下载的赵云原画本地回放，搜索、选择和保存无需图片加载成功。
 - v1.11.7-shousha.8 已发三包。待 Windows 和安卓真机验证，旧版桌面存档按最近写入的数据库选择，不能保证找回所有历史设置。

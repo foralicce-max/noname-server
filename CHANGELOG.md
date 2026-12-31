@@ -8,7 +8,7 @@
 ## 安卓固定签名（2026-12-31，未发布新安装包）
 
 - 后续安卓全量版和精简版共用一把长期密钥，构建时不再生成临时密钥。签名材料缺失或证书指纹不符会停止发布。
-- 已配置 GitHub Actions Secrets，新增只构建验签、不覆盖附件的选项。已同步本地开发指南和交接规则。17 项测试与本地签名流程模拟通过，待验证云端两种 APK 的签名。
+- 已配置 GitHub Actions Secrets，新增只构建验签、不覆盖附件的选项。已同步本地开发指南和交接规则。17 项测试与本地签名流程模拟通过。GitHub Actions [全量](https://github.com/foralicce-max/noname-server/actions/runs/52919944148) 和 [精简](https://github.com/foralicce-max/noname-server/actions/runs/52919938602) 实际构建验签成功，证书指纹一致，均跳过发布。
 - 已发布的 shousha.10 保持原签名。首次换到固定签名版前请先导出存档，确认备份可用后再卸载旧版。
 
 ## [v1.11.7-shousha.10 正式版](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.10)（2026-12-31）

@@ -210,13 +210,14 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref v1.11
 
 ### 安卓固定签名（2026-12-31，未发布新安装包）
 - 按用户要求取消自动生成临时密钥。两种 APK 共用长期签名，密钥已保存在仓库外并配置到 GitHub Actions Secrets。签名步骤校验证书指纹，只允许验签成功的 APK 进入 dist。手动运行可选 `verify_only=true`，跳过发布。
-- 本地检查及 17 项测试通过，已模拟缺密钥、错密码、错证书、验签失败和成功。待 GitHub Actions 验证两种资源模式。shousha.10 及 Cloud Run 保持不变。
+- 本地检查及 17 项测试通过，已模拟缺密钥、错密码、错证书、验签失败和成功。提交 `e3ae1c0` 的 [全量验签](https://github.com/foralicce-max/noname-server/actions/runs/52919944148) 与 [精简验签](https://github.com/foralicce-max/noname-server/actions/runs/52919938602) 均成功，两次日志中的证书 SHA-256 与第 5 节固定指纹完全一致。两次均跳过发布，未改 shousha.10 或 Cloud Run。
+- 已核对 shousha.10 全量和精简 APK 内的旧证书，二者互不相同，且均与新证书不同。下一版发布时明确提醒先导出存档，再卸载旧版安装。固定签名版本间的真机覆盖升级待后续版本验证。
 
 ### [v1.11.7-shousha.10 三包正式版](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.10)（2026-12-31）
 - 先推送源码 `14fe672` 至 main，再从该提交打标签。联机选座、2v2 组队、十周年 UI 重铸与无懈响应修复已发布。构建前 check 和 17 项测试通过。
 - GitHub Actions 的 [安卓全量](https://github.com/foralicce-max/noname-server/actions/runs/52872251757)、[安卓精简](https://github.com/foralicce-max/noname-server/actions/runs/52872253198) 和 [Windows x64 便携版](https://github.com/foralicce-max/noname-server/actions/runs/52872257067) 均成功。三个附件齐全，GitHub 已确认 Latest、非草稿、非预发布。发布页含选座方法、升级说明和 SHA-256。
 - 从发布页下载三包至本地 `dist/shousha.10/`，SHA-256 均与 GitHub 一致。已检查两份 APK 的版本、资源模式、签名块和选座、重铸、无懈补丁。已核对 Windows 版本和可执行文件路径，包内共享脚本和样式与源码一致。三包内千幻聆音均为 4.16.1.10。原生跨端联机仍待真机测试。
-- 同步 README、本地开发交接和更新日志。安卓沿用临时签名，升级前先导出存档。
+- 同步 README、本地开发交接和更新日志。shousha.10 是最后一个使用临时签名的版本，升级前先导出存档。
 - 网页端已基于 `14fe672` 部署至 Cloud Run `noname-server-00020-qn7`（2026-12-31 UTC，部署记录显示 100% 流量）。本次复核 `/api/status` 返回 `clientReady: true`，`/favicon.ico` 返回 `204`，`/noname/room-seats.js` 返回 `200` 且含 `chooseRoomSeat`。
 
 ### 十周年 UI 联机重铸与无懈提示修复（本地，基于 264f9b5 和选座改动）
@@ -267,6 +268,9 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref v1.11
 - **`v1.11.7-shousha`**（`2026-12-27`）：首个独立离线版 APK。
 
 ### Git 提交历史
+- `e3ae1c0` — `build(android): use one persistent release certificate for both APKs`（安卓固定签名，两种资源包均已验签）
+- `92aaf4c` — `docs: record shousha.10 stable release and asset verification`
+- `20297b7` — `docs: record Cloud Run deployment noname-server-00020-qn7 (14fe672)`
 - `14fe672` — `feat: enable online seat selection and repair decadeUI actions for shousha.10`（部署 Cloud Run `noname-server-00020-qn7`）
 - `264f9b5` — `docs: add local development handoff and align platform setup notes`
 - `b2fea86` — `docs: record shousha.9 Windows release and desktop checks`
@@ -319,6 +323,7 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref v1.11
 - **上述修订的网页问题已部署至 Cloud Run `noname-server-00019-82x`（`/api/status` 正常、`/favicon.ico` 返回 `204`），待公网浏览器复测**。顶栏为角标留位，新手向导可继续或跳过，开始按钮与设置分栏，联机大厅地址可换行。默认 8 人身份选将可直接点座位，超出可用高度时仍保留滚动。
 
 ### 其他待办
+- 下次发布安卓新版本时提醒从临时签名迁移的用户备份存档。保留长期密钥，在后续两个固定签名版本之间验证真机覆盖安装和存档保留。
 - lbtn 的 initArenaReady 修复已随 shousha.10 发布。待 Windows 便携版和安卓真机混合联机复测选座、重铸、无懈与断线重连。各模式、武将和扩展组合尚未穷尽验证。
 - 接手本地开发后优先用上述指南在目标电脑验证。Windows PowerShell 示例待本机实测，原生客户端的真机回归仍保留。
 - Windows shousha.9 待真机复核。测试环境 Electron 无法直接验证 CDN 证书，头像缩略图使用从 CDN 下载的赵云原画本地回放，搜索、选择和保存无需图片加载成功。

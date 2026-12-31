@@ -1,5 +1,7 @@
 # 无名杀网页版 + 联机服务器一体化部署（noname-server）
 
+> 接手本地开发请先读 [本地开发交接](LOCAL_DEVELOPMENT.md)，包含源码获取、首次运行、Windows 调试、安卓构建、版本对应关系和回归步骤。
+
 一个开箱即用的 **无名杀（Noname）网页版客户端 + 官方协议联机大厅** 一体化服务，使用单端口同时托管：
 
 - `/`：官方网页版无名杀（自动注入本服 `wss://` / `ws://` 默认联机地址）
@@ -12,7 +14,7 @@
 ## 核心特性
 
 - **默认手杀（移动版）界面**：集成开源 [`zziyoo/decadeUI`](https://github.com/zziyoo/decadeUI)（GPL-3.0），开箱默认启用**手杀（`off` / `shousha`）风格**与手杀出牌指示线；核心代码与骨骼动画本地托管，大量图音/卡牌皮肤/字体资源通过 `jsDelivr` 按需加载（全量模式全部本地托管）。老访客刷新页面会自动导入并启用，玩家也可在游戏内「选项 → 扩展 → 十周年UI → 切换样式」切换 7 套风格（桌面端支持 `Alt+1~7`）。
-- **精简核心 + 在线图音混合模式（默认）**：仅下载约 39 MiB 的 `noname.core.zip` 核心包与精简 UI 扩展包，缺失的武将图片、音频和 UI 美术资源自动 `302` 重定向至 jsDelivr CDN，部署快、体积小；也可切换为 `full` 完整离线包模式。
+- **精简核心 + 在线图音混合模式（默认）**：仅下载约 39 MiB 的 `noname.core.zip` 核心包与精简 UI 扩展包，常规武将立绘直连 CDN，缺失的音频和 UI 美术资源按需重定向至 CDN，部署快、体积小；也可切换为 `full` 完整离线包模式。
 - **网页端兼容性修复**：
   - 自动拦截 `/vue` 并返回内置 Vue ESM 浏览器包，避免裸模块脚本加载失败。
   - 自动拦截 `/jit-test.ts` 并返回合法 JS，解决非 `localhost` HTTPS 域名下 ServiceWorker 跳过转译导致的语法错误。
@@ -23,13 +25,13 @@
 
 ## 快速本地运行
 
-要求 **Node.js >= 22.0.0**（安装依赖可使用 `npm` 或 `bun`）。
+要求 **Node.js >= 22.0.0**，安装依赖可使用 `npm` 或 `bun`。解压游戏资源需要 `unzip` 或 Python 3。
 
 ```bash
 # 1. 安装依赖（仅依赖 ws）
 npm install
 
-# 2. 首次安装网页版（核心 + 手杀 UI + 千幻聆音）
+# 2. 首次安装网页版（核心 + 手杀 UI）。重新执行会替换 public/noname，请先备份自定义资源
 npm run setup:web
 # 单独更新/安装手杀 UI 扩展：
 # npm run setup:ui        （精简核心 + 在线图音）
@@ -46,14 +48,11 @@ npm start
 - 状态与连接指引：`http://localhost:8080/panel`
 - 联机地址：`ws://localhost:8080/ws`
 
-## 网页版千幻聆音
+## 千幻聆音和客户端版本
 
-已安装客户端的服务器只需运行 `npm run setup:qhly`，不必重新下载游戏。Docker 镜像构建时会安装扩展。使用预装包直接运行 `npm start` 即可。全新安装用 `setup:web` 或 `setup:web:full`，两者都会重建客户端目录，操作前请备份自定义资源。原有 `setup:client` 和 `setup:client:full` 保持不含千幻，供原生端工作流使用。
-
-- 新访客默认启用，局内点击武将头像上的换肤按钮。已有浏览器配置优先，必要时在「选项 → 扩展 → 千幻聆音」开启扩展及「头像显示换肤按钮」后重启。首次启用时扩展会备份原生皮肤设置并接管换肤。
-- 使用 [dragonJadeRan/qianhuan_mine 4.16.1.10](https://github.com/dragonJadeRan/qianhuan_mine/tree/e38e0e63fd6fa301dccdd073f307c7771c3a5a3c)（GPL-3.0），下载约 99 MiB，按 SHA-256 校验。也可通过 `QHLY_ZIP` 指定相同的本地压缩包。安装器保留上游 LICENSE，保留引擎原生异步 useSkill，用网页只读接口查找资源，并适配十周年 UI 特效路径。
-- 上游不含整套武将皮肤和配音。将有授权的皮肤放在 `public/noname/extension/千幻聆音/sanguoskin/<武将ID>/<皮肤名>.jpg`，配音放在 `sanguoaudio/<武将ID>/<皮肤名>/`。缺少素材时显示原画。网页端不支持写入服务器文件，个人选择保存在浏览器。
-- Cloud Run 上传时保留整个 `public/noname/extension/千幻聆音/`（含 `.web-version`）以及游戏依赖下的各级 `dist/`。通过 `/game/config.json` 和 `/extension/千幻聆音/info.json` 可核对启用状态和版本。
+- 普通网页的 `setup:web` 与 `setup:web:full` 默认仅准备游戏和十周年 UI。Windows 和安卓工作流额外运行 `npm run setup:qhly`，并分别通过打包脚本与原生资源服务启用扩展。`deploy/Dockerfile` 也会下载扩展文件，网页服务没有自动开启千幻的配置注入。
+- [千幻聆音 4.16.1.10](https://github.com/dragonJadeRan/qianhuan_mine/tree/e38e0e63fd6fa301dccdd073f307c7771c3a5a3c) 提供换肤功能，上游未附带整套武将皮肤和配音。安装器校验下载文件，也可用 `QHLY_ZIP` 指定匹配的本地压缩包。
+- [Windows 便携版](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.9) 和 [安卓全量、精简版](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.8) 目前分开发版。见 [更新日志](CHANGELOG.md)。
 
 ## Docker / Docker Compose 自部署
 
@@ -88,7 +87,7 @@ DOMAIN=sgs.example.com docker compose -f deploy/docker-compose.yml --profile htt
 ## 多端联机方法
 
 - **网页端**：直接打开 `/` → 选择「联机」模式，地址框已自动填入本服 `wss://.../ws` 地址，点击「连接」。
-- **Android / iOS / Windows / macOS 客户端**：打开「联机」模式（或在「选项 → 联机 → 联机大厅」中），粘贴 `/panel` 页面复制的联机地址并保留 `wss://` 前缀即可与网页端同厅联机。客户端各自的本地 UI 风格互相独立，不影响联机兼容性。
+- **Android / iOS / Windows / macOS 客户端**：打开「联机」模式（或在「开始 → 联机 → 联机大厅」中），粘贴 `/panel` 页面复制的联机地址并保留 `wss://` 前缀即可与网页端同厅联机。客户端各自的本地 UI 风格互相独立，不影响联机兼容性。
 
 ## 环境变量
 

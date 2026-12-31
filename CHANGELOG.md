@@ -5,6 +5,11 @@
 
 ---
 
+## 本地开发交接（文档更新）
+
+- 新增 [本地开发指南](LOCAL_DEVELOPMENT.md)，核对三端的版本、资源安装、桌面设置保存、安卓签名及联机回归步骤。
+- 更正网页默认扩展及原生端打包说明。未更新客户端安装包、签名或 Cloud Run 服务。
+
 ## [Windows v1.11.7-shousha.9](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.9) — 2026-12-29
 
 - 修复「开始 → 联机」只有点击右侧文字才可编辑的问题。现在点击整行就能编辑昵称或大厅地址，支持保存与取消。

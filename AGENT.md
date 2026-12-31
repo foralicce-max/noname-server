@@ -1,5 +1,7 @@
 # AGENT.md — `noname-server` 开发交接与项目记忆
 
+> **本地接手入口**　先读 [LOCAL_DEVELOPMENT.md](LOCAL_DEVELOPMENT.md)。用户在本地开发，Cloud Run 由用户自行部署。交接覆盖源码、测试、GitHub 与文档，按任务需要发布客户端。
+>
 > 本文档供新对话的 AI 编程助手快速了解项目现状、关键约定、已知踩坑点、本次对话结论与完整更新历史，避免重复探索。
 >
 > **重要范围提醒**：同项目下可能还挂载了另一个仓库 `arugy`（聊天应用），除非用户明确要求，**不要修改 `arugy`**。本项目的唯一目录为 `foralicce-max/noname-server`。
@@ -21,7 +23,7 @@
 ## 1. 项目概览
 
 - **GitHub 仓库**：`https://github.com/foralicce-max/noname-server`（分支 `main`）
-- **定位**：无名杀（`libnoname/noname` `v1.11.7`，GPL-3.0）网页版客户端 + 官方协议 WebSocket 联机大厅 + 默认**手杀（移动版）UI**（`zziyoo/decadeUI`，GPL-3.0）+ **千幻聆音 `4.16.1.10`**（换肤 UI 框架，不含商业皮肤包）+ 独立离线 **Android APK** + **Windows 电脑免安装便携版（Electron）** 一体化方案。
+- **定位**：无名杀（`libnoname/noname` `v1.11.7`，GPL-3.0）网页版客户端 + 官方协议 WebSocket 联机大厅 + 默认**手杀（移动版）UI**（`zziyoo/decadeUI`，GPL-3.0）+ 原生客户端内置**千幻聆音 `4.16.1.10`**（换肤 UI 框架，不含商业皮肤包）+ 独立离线 **Android APK** + **Windows 电脑免安装便携版（Electron）** 一体化方案。
 - **核心原则**：
   - Git 仓库保持轻量，**不提交** `node_modules/`、`public/noname/`、`dist/`、`android/build/`、`*.apk`、`*.keystore`、`.firebaserc`、`.env*`。
   - 每次新环境拉取后运行 `npm install && npm run setup:web` 即可还原运行环境（全量包用 `npm run setup:web:full`）。
@@ -36,18 +38,18 @@
 - **区域**：`us-west1`（项目 canonical preferred region）
 - **Cloud Run 服务名**：`noname-server`（重部署必须复用同一服务名与区域）
 - **在线地址**：
-  - 网页版无名杀（默认手杀 UI + 千幻聆音）：`https://noname-server-xwbycsdhia-uw.a.run.app/`
+  - 网页版无名杀（默认手杀 UI）：`https://noname-server-xwbycsdhia-uw.a.run.app/`
   - 联机状态与指引面板：`https://noname-server-xwbycsdhia-uw.a.run.app/panel`
   - 推荐联机地址：`wss://noname-server-xwbycsdhia-uw.a.run.app/ws`
   - 兼容根路径联机地址：`wss://noname-server-xwbycsdhia-uw.a.run.app`
 - **Cloud Run 当前最新修订**：`noname-server-00019-82x`（基于 `675a1a6`；在 `00018-r2h` 基础上新增 `src/web-layout.css` 修复顶栏角标重叠/新手向导按钮/“启”按钮分栏/长地址换行/8 人选将座位直接显示、精简版武将 JPG 直连 CDN、`幻法正` 回退普通 `法正` 原画、补齐 browser 初始化入口及 `/favicon.ico` `204`）
-  - 实测效果：`service-worker.js` `4.30 MB → 1.07 MB`（-75.1%），`character/offline.js` `431 KB → 355 KB`（`br`），`千幻聆音/extension/content.js` `726.8 KB → 94.1 KB`（-87%），`/` 二次协商 `304` `0 B`。
+  - 历史压缩实测（含旧版千幻资源）：`service-worker.js` `4.30 MB → 1.07 MB`（-75.1%），`character/offline.js` `431 KB → 355 KB`（`br`），`千幻聆音/extension/content.js` `726.8 KB → 94.1 KB`（-87%），`/` 二次协商 `304` `0 B`。
 - **注意**：`/healthz` 在 Cloud Run 线上可能被平台保留路径拦截返回 `404`，线上存活检查请用 `/api/status`。
 - **Starter Tier 部署约束（务必遵守）**：
   - 仓库根目录**不要**放 `Dockerfile`（Docker/Caddy/Nginx 自部署文件统一放在 `deploy/`，并由 `.gcloudignore` 排除）。
   - 不要执行 `gcloud services enable` 或 `gcloud builds submit`。
   - `.gcloudignore` 中的 `dist/` **必须**写成根锚点 `/dist/`，否则会递归过滤 `public/noname/node_modules/.pnpm/*/node_modules/*/dist/`（如 `vue`、`dedent`、`pinyin-pro`、`codemirror`），导致网页版白屏 404。
-  - 部署前确保已执行 `npm install` 与 `npm run setup:web`（已有游戏可单独运行 `npm run setup:qhly`）。`.gcloudignore` 会保留 `node_modules/` 与 `public/noname/`，排除 `android/`、`desktop/`、`/dist/`、`deploy/`、`test/`、`scripts/`、`README.md`、`CHANGELOG.md`、`AGENT.md`。
+  - 部署前确保已执行 `npm install` 与 `npm run setup:web`（默认网页不装千幻聆音）。`.gcloudignore` 会保留 `node_modules/` 与 `public/noname/`，排除 `android/`、`desktop/`、`/dist/`、`deploy/`、`test/`、`scripts/`、`README.md`、`CHANGELOG.md`、`AGENT.md`。
   - 部署命令：
     ```bash
     CLOUDSDK_CORE_INTERACTIVE_UX_STYLE=OFF gcloud alpha run deploy noname-server \
@@ -70,12 +72,16 @@ noname-server/
 │   ├── config.js              # 环境变量加载（NONAME_VERSION / DEFAULT_UI_STYLE / DECADE_UI_REF / DEFAULT_HALL_URL / CDN 等）
 │   ├── server.js              # HTTP + WebSocket 单端口复用与优雅关闭（含 closeIdleConnections）
 │   ├── noname-ws.js           # 官方 libnoname/noname packages/server 联机大厅协议（25s 心跳，脱敏快照）
-│   ├── http-handler.js        # 静态资源、gzip+ETag/304、只读 FS API、CDN 分流、千幻聆音适配与 qhly/ 别名、layout.css 补丁
+│   ├── http-handler.js        # 静态资源、压缩、只读 FS API、CDN 分流和运行时补丁
+│   ├── client-patches.js      # 共享加载器重试和 Promises 修复
+│   ├── web-layout.css         # 网页、桌面和安卓复用的界面修复
 │   └── panel/                 # /panel 实时状态与连接指引页面（index.html / styles.css / app.js）
 ├── scripts/
 │   ├── fetch-client.mjs       # 拉取 libnoname/noname Releases + core 模式下缓存 6 张默认背景图到本地
 │   ├── fetch-decadeui.mjs     # 拉取 zziyoo/decadeUI（固定 SHA）+ 生成 .decadeui-manifest.json 清单
 │   ├── fetch-qhly.mjs         # 拉取 dragonJadeRan/qianhuan_mine (4.16.1.10) 并适配浏览器只读接口与异步 useSkill
+│   ├── prepare-desktop.mjs    # 桌面暂存目录的扩展配置、联机编辑器、菜单版本
+│   ├── prepare-android.mjs    # APK 暂存目录的脚本与样式补丁
 │   ├── extract-zip.mjs        # 通用解压辅助脚本
 │   └── build-android.sh       # 使用 aapt2/javac/d8/zipalign/apksigner 离线构建并签名 APK（支持 ANDROID_MOVE_ASSETS=1）
 ├── android/                   # 独立离线 Android WebView 壳工程（com.noname.shousha）
@@ -86,15 +92,18 @@ noname-server/
 │       │   └── LocalAssetServer.java  # 进程内 WebResourceResponse + proxyCdnWithCache 离线缓存 + 千幻聆音支持
 │       └── res/                       # 字符串、全屏主题与生成的应用图标
 ├── desktop/                   # Windows 电脑版 Electron 免安装便携壳（复用 src/server.js，支持 defaultHallUrl）
-│   ├── main.js                # 内置 127.0.0.1:0 服务，F11 全屏，F5/Ctrl+R 刷新
+│   ├── main.js                # 内置 127.0.0.1 服务，复用用户配置目录记录的端口，F11 全屏，F5/Ctrl+R 刷新
+│   ├── profile.js             # 本地服务端口复用与旧存档查找
+│   ├── connect-settings.*     # Windows 联机设置编辑器
 │   └── package.json
 ├── deploy/                    # 自部署套件（Dockerfile / docker-compose.yml / Caddyfile / nginx.conf / .env.example）
 ├── .github/workflows/
 │   ├── build-android.yml      # GitHub Actions 构建并发布 Android APK（full/core）到 Releases
-│   └── build-desktop.yml      # GitHub Actions 构建并发布 Windows x64 便携版到同版本 Release
-├── test/server.test.mjs       # Node 内置 node:test 端到端测试（8 个用例）
+│   └── build-desktop.yml      # GitHub Actions 构建并发布 Windows x64 便携版到指定版本 Release
+├── test/                      # server.test.mjs 与 profile.test.mjs 共 10 个用例
 ├── package.json
 ├── CHANGELOG.md               # 版本更新记录（每次发版必须同步更新）
+├── LOCAL_DEVELOPMENT.md       # 本地开发交接与调试步骤
 ├── README.md
 └── AGENT.md                   # 本文档（交接指南）
 ```
@@ -126,12 +135,12 @@ noname-server/
 ### 5.1 网页端兼容性修复（`src/http-handler.js` & `LocalAssetServer.java` 需保持同步！）
 1. **`GET /vue` 与 `/vue/*`**：拦截并返回 `node_modules/.pnpm/vue@.../node_modules/vue/dist/vue.esm-browser.js`（回退 `game/vue.esm-browser.js`）。
 2. **`GET /jit-test.ts`**：公网 HTTPS 域名下返回合法 JS `export const text = "ts文件导入成功";`。
-3. **`.pnpm` 路径与 `qhly/` 别名**：放行 `node_modules/.pnpm/`；拦截 `..`、`\`、`\0` 与其他隐藏文件（`403`）；将 `extension/十周年UI/assets/animation/qhly/<file>` 映射为 `extension/千幻聆音/assets/<file>`。
+3. **`.pnpm` 路径与动画别名**　网页允许读取 `node_modules/.pnpm/` 下的依赖，限制目录穿越和其他隐藏文件。桌面打包时复制千幻动画至十周年 UI 的 `assets/animation/qhly/`，安卓由 LocalAssetServer 映射。
 4. **只读文件系统接口**：实现 `/checkFile`、`/checkDir`、`/getFileList`、`/readFile`、`/readFileAsText`（合并 `.decadeui-manifest.json` 虚拟索引）；写入类路由返回 `403`。
 5. **`/game/config.json` 默认值注入**：
    - `layout: "nova"`、`card_style: "default"`、`image_background: "ol_bg"`、`extension_auto_import: true`
    - `十周年UI` 默认启用（`newDecadeStyle: "off"` = 手杀/移动版，`chupaizhishi: "shousha"`，`aloneEquip: true`，`welcomeVersion` 跳过首次弹窗）
-   - 若检测到 `千幻聆音` 已安装（含 `extension.js`、`info.json`、`.web-version` / 安卓端 `web-version`），自动加入 `extensions` 并开启 `extension_千幻聆音_enable`、`qhly_skinButton`。
+   - 桌面打包时由 `prepare-desktop.mjs` 写入千幻配置，安卓检测到安装标记后注入。默认网页不再自动添加千幻。
 6. **`/extension/十周年UI/src/styles/layout.css` 补丁**（`Cache-Control: no-cache`）：
    - `html { background: rgb(60, 60, 60); }` → `background-color: rgb(60, 60, 60);`（保留背景图）。
    - **联机房间点击修复（`183558c`）**：此前全局对 `#arena.decadeUI > .dialog.prompt` 设 `pointer-events: none` 误伤了联机房间列表 `ui.roombase`（实际类名含 `.prompt.fullwidth.fullheight.fixed.scroll1.scroll2.noupdate`，房间项为 `.pointerdiv`）。现已改为仅对 `:not(.fullheight)` 禁用点击穿透，显式放行 `.dialog.fullwidth.fullheight.fixed.noupdate` 及其 `.pointerdiv` 的 `pointer-events: auto`，并将 `.menu-container.centermenu` 的 `z-index` 提至 `14`。
@@ -140,13 +149,14 @@ noname-server/
    - 自动将 `lib.hallURL` 设为当前服务器 WebSocket 地址（或 `config.defaultHallUrl`——Windows 桌面版/Android 均指向 `wss://noname-server-xwbycsdhia-uw.a.run.app/ws`）。
    - 动态氛围层在 `lib.arenaReady` 后挂载（`setTimeout(..., 0)`），可通过 `localStorage.setItem("noname_server_ambient_bg", "off")` 关闭。
 8. **`gzip` 压缩与 `ETag`/`304`（`602367e`）**：
-   - `src/http-handler.js` 对 ≥ `1 KB` 文本资源自动 `gzip`（128 项内存缓存），支持弱 `ETag` / `If-None-Match` → `304`，JS/CSS/字体缓存有效期 `24h`。
+   - `src/http-handler.js` 支持 Brotli、gzip 和 ETag 协商。常规 JS/CSS 默认缓存 24 小时，字体及 .pnpm 内的脚本样式可缓存 7 天，单独拦截的资源另有策略。
 
 ### 5.2 联机规则提醒
 - 服务端同时接受 `/ws`、`/ws/` 与 `/` 的 WebSocket 升级连接，默认 `25s` 心跳保活。
 - 默认开局至少需要 **2 名真人玩家**（房主 + 1 客机），空位可由 AI 补位。
 
 ### 5.3 Android 离线 APK 打包踩坑点
+- 本地打包建议使用独立副本，完整准备与签名注意事项见 [本地开发交接](LOCAL_DEVELOPMENT.md)。本次文档交接没有更新 APK 或签名。
 - shousha.9 只更新 Windows。安卓仍在 shousha.8，两个工作流的发布标签各自独立。
 - 安卓在打包暂存目录运行 prepare-android.mjs，复用网页 CSS 和脚本补丁，保留 WebView 磁盘缓存。离线包工作流单独安装千幻聆音，本地模拟打包先在客户端目录执行 npm run setup:qhly。
 - **包名与版本**：`com.noname.shousha`，当前 `versionCode="11114"`、`versionName="1.11.7-shousha.8"`（`minSdk 24`，`targetSdk 35`，`sensorLandscape`）。
@@ -166,11 +176,11 @@ noname-server/
 ## 6. 常用命令
 
 ```bash
-# 安装依赖与拉取资源（核心包 + 6 张背景图 + 十周年UI + 千幻聆音）
+# 普通网页安装（核心包 + 6 张背景图 + 十周年UI）
 npm install
 npm run setup:web
 
-# 全量离线资源 / 仅千幻聆音
+# 可选。全量安装会替换原客户端目录。千幻聆音只在需要扩展的独立副本执行
 npm run setup:web:full
 npm run setup:qhly
 
@@ -182,7 +192,7 @@ npm test
 # 本地构建并签名 Android APK（输出到 dist/noname-shousha-v1.11.7.apk）
 npm run build:android
 
-# 按平台触发 GitHub Actions（Android shousha.8，Windows shousha.9）
+# 仅供追溯已发版本。运行会覆盖同名 Release 附件，下次发版先更新标签和版本号
 gh workflow run build-android.yml --repo foralicce-max/noname-server --ref main -f mode=full
 gh workflow run build-android.yml --repo foralicce-max/noname-server --ref main -f mode=core
 gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref main -f mode=core -f tag=v1.11.7-shousha.9
@@ -191,6 +201,10 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref main 
 ---
 
 ## 7. 更新历史（按时间倒序）
+
+### 本地开发交接（基于 main 的 b2fea86）
+- 新增 [本地开发交接](LOCAL_DEVELOPMENT.md)，整理网页、Windows 和安卓的源码边界、调试、资源与发布步骤，修正 README 及交接文档中旧版网页默认安装千幻、桌面端口和测试数量说明。
+- 用 Git 跟踪文件的独立副本在 Linux 和 Node 24.22.3 上安装 ws 8.23.4，执行 setup:web、check 和 test，10/10 通过。本地首页、面板、健康检查、配置接口及 /api/status 均正常。未改应用代码、发布包或线上修订。
 
 ### v1.11.7-shousha.9 Windows 联机菜单
 - 旧版只允许点右侧文字编辑，头像失焦时还会关闭设置并弹出多个匹配项。Windows 打包时通过 prepare-desktop.mjs 接入 desktop/connect-settings.js 和 CSS，为「开始 → 联机」的昵称、头像、大厅地址提供整行按钮和独立编辑框。头像按名称或 ID 筛选。菜单入口和 import map 指向相同带版本的模块，避免复用旧 HTTP 缓存。
@@ -262,12 +276,13 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref main 
 
 ## 8. 后续待办 / 可选优化方向
 
-### 本次对话排查结论（2026-12-27，修订 `noname-server-00018-r2h` 浏览器实测）
+### 历史排查结论（2026-12-27，修订 `noname-server-00018-r2h` 浏览器实测）
 - **已修复并上线**：此前 `ce7060a`（`00017-hx8`）移除了 `import { Promises }` 但遗漏 `export { Get, Is, Promises, get, setGet }`，导致线上 `noname/get/index.js:7475:3` 抛出 `Uncaught SyntaxError: Export 'Promises' is not defined in module` 白屏并连续弹窗。`5c45f6a`（`00018-r2h`）改为内联 `class Promises { zip() { return new Promise((resolve) => get.zip(resolve)); } }` 后，`npm run check && npm test` **7/7 通过**，ESM 语法校验通过。
 - **线上复测通过**：`https://noname-server-xwbycsdhia-uw.a.run.app/` 无 JS 报错/无异常弹窗；主界面（`ol_bg.jpg` + 十周年UI/手杀风格）、`选项`/`武将`/`扩展` 菜单、WebSocket 联机大厅（`在线 (2)`）以及 8 人 `身份` 模式选将界面（龙框、`界孙休` 等）均正常渲染。
 - **上述修订的网页问题已部署至 Cloud Run `noname-server-00019-82x`（`/api/status` 正常、`/favicon.ico` 返回 `204`），待公网浏览器复测**。顶栏为角标留位，新手向导可继续或跳过，开始按钮与设置分栏，联机大厅地址可换行。默认 8 人身份选将可直接点座位，超出可用高度时仍保留滚动。
 
 ### 其他待办
+- 接手本地开发后优先用上述指南在目标电脑验证。Windows PowerShell 示例待本机实测，原生客户端的真机回归仍保留。
 - Windows shousha.9 待真机复核。测试环境 Electron 无法直接验证 CDN 证书，头像缩略图使用从 CDN 下载的赵云原画本地回放，搜索、选择和保存无需图片加载成功。
 - v1.11.7-shousha.8 已发三包。待 Windows 和安卓真机验证，旧版桌面存档按最近写入的数据库选择，不能保证找回所有历史设置。
 - 幻法正专属图仍需等待上游补齐。升级客户端时复核图片路径和 polyfill.js 适配。公网图片加载速度受 CDN 网络影响，尚未实测上线效果。

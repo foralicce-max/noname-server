@@ -14,7 +14,7 @@ on:
       tag:
         description: "要上传到的 Release 标签"
         required: false
-        default: "v1.11.7-shousha.10"
+        default: "v1.11.7-shousha.11"
         type: string
 
 permissions:
@@ -87,9 +87,9 @@ jobs:
       - name: Upload to GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.inputs.tag || 'v1.11.7-shousha.10' }}
+          TAG: ${{ github.event.inputs.tag || 'v1.11.7-shousha.11' }}
         run: |
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" \
             --title "无名杀 · 手杀版 ${TAG} 正式版（安卓全量、精简及 Windows x64）" \
-            --notes "新增联机选座与 2v2 组队，修复十周年 UI 重铸、操作按钮和无懈可击提示。安卓升级前请先导出存档，签名不同时需卸载旧版。"
+            --notes "修复联机建房时触摸与鼠标切换后红色「启」没反应的问题，增加建房等待与超时提示。安卓首次采用固定签名，从 shousha.10 或更早版本升级前请先导出存档，确认备份可用后再卸载旧版。"
           gh release upload "$TAG" "dist/${ZIP_NAME}" --clobber

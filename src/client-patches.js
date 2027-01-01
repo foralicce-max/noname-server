@@ -37,11 +37,48 @@ export function patchGet(rawJs) {
 	);
 }
 
+// The engine's div.listen drops its click listener after a touch. Use one
+// native activation path for taps, mouse and keyboard in the room menu.
+function patchStartMenu(source) {
+	return source.replace('let startButton = ui.create.div(".menubutton.round.highlight", "启", start, function() {',
+		`function createStartButton(activate) {
+    if (!connectMenu) return ui.create.div(".menubutton.round.highlight", "启", start, activate);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "menubutton round highlight";
+    button.textContent = "启";
+    button.addEventListener("click", function(event) {
+      event.stopPropagation();
+      if (cacheMenuContainer.classList.contains("hidden")) return;
+      const creating = _status.creatingroom && !_status.waitingForPlayer;
+      if (creating && (game.ws?.readyState !== WebSocket.OPEN || !game.onlineKey || game.observe)) {
+        alert("无法创建房间，请重新连接联机大厅。");
+        return;
+      }
+      activate.call(button);
+      if (!creating || !cacheMenuContainer.classList.contains("hidden")) return;
+      // The engine dismisses this layer on createroom or enterroomfailed.
+      ui.create.connecting();
+      const layer = ui.connecting;
+      layer.firstChild.textContent = "正在创建房间…";
+      setTimeout(() => {
+        if (ui.connecting !== layer) return;
+        ui.create.connecting(true);
+        alert("大厅未响应建房请求，请重新连接后再试。");
+      }, 10000);
+    });
+    start.appendChild(button);
+    return button;
+  }
+  let startButton = createStartButton(function() {`);
+}
+
 // The legacy startBefore hook launches async content without awaiting it.
 // With connect enabled the engine awaits it before draining lib.arenaReady.
 // This lets lbtn install the native confirm/recast handlers before skill
 // removes the duplicate _recasting entry from the Shousha skill bar.
 export const clientPatches = new Map([
+	["/noname/ui/create/menu/pages/startMenu.js", patchStartMenu],
 	["/extension/十周年UI/extension.js", source => source.replace("editable: false,", `editable: false,
 		connect: true,
 		arenaReady() {

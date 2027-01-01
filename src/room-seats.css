@@ -1,3 +1,20 @@
+/* Keep the lobby's native start button the size of the original round div. */
+.menu-container.centermenu button.menubutton.round {
+	appearance: none;
+	box-sizing: content-box;
+	border: 0;
+	color: inherit;
+	text-shadow: inherit;
+	touch-action: manipulation;
+	cursor: pointer;
+}
+.menu-container.centermenu.hidden button.menubutton.round {
+	visibility: hidden;
+}
+.menu-container.centermenu button.menubutton.round:active {
+	filter: brightness(1.35);
+}
+
 #window > .room-seat-bar {
 	top: max(44px, calc(200% / 7 - 115px)) !important;
 	display: flex;

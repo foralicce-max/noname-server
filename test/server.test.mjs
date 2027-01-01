@@ -3,6 +3,7 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { after, before, test } from "node:test";
+import { runInNewContext } from "node:vm";
 import WebSocket from "ws";
 
 import { createAppServer } from "../src/server.js";
@@ -288,6 +289,60 @@ test("read-only FS endpoints, write rejection, path traversal guard, and CDN red
 	});
 	assert.equal(removedExtRes.status, 404);
 	assert.equal(removedExtRes.headers.get("location"), null);
+});
+
+test("online start accepts a click after touch, sends once and handles a missing lobby reply", async () => {
+	const route = "/noname/ui/create/menu/pages/startMenu.js";
+	const html = await (await fetch(baseUrl)).text();
+	const { imports } = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]);
+	assert.ok(imports[route].startsWith(route + "?v="));
+	assert.ok(html.includes(`src=".${imports[route]}"`));
+	const source = await (await fetch(baseUrl + imports[route])).text();
+	// Execute the served button setup and original create handler, stopping
+	// before the unrelated code that builds every mode's options.
+	const setup = source.slice(source.indexOf("const startMenu ="), source.indexOf("  var clickMode ="));
+	const messages = [], alerts = [], timeouts = [];
+	const classList = () => Object.assign(new Set(), { contains: Set.prototype.has });
+	const menu = { classList: classList() };
+	const modePage = {
+		appendChild(node) { node.parentNode = this; },
+		querySelector() { return { mode: "versus" }; },
+	};
+	const game = { onlineKey: "host", send: (...args) => messages.push(args) };
+	const lib = { config: { touchscreen: true, connect_avatar: "caocao" }, configOL: {} };
+	const ui = { create: { connecting(done) { ui.connecting = done ? null : { firstChild: {} }; } } };
+	const button = runInNewContext(setup + "return startButton; }; startMenu(true);", {
+		game, ui, lib, WebSocket, menuContainer: menu, menuxpages: [modePage],
+		_status: { creatingroom: true, touchconfirmed: true },
+		document: { createElement(tag) {
+			assert.equal(tag, "button");
+			return Object.assign(new EventTarget(), { classList: classList() });
+		} },
+		get: { connectNickname: () => "房主" },
+		clickContainer() { this.classList.add("hidden"); },
+		alert: text => alerts.push(text),
+		setTimeout: fn => timeouts.push(fn),
+	});
+	const click = () => button.dispatchEvent(new Event("click"));
+	click();
+	assert.match(alerts.shift(), /重新连接/);
+	assert.equal(menu.classList.size, 0);
+	game.ws = { readyState: WebSocket.OPEN };
+	click();
+	click();
+	assert.equal(lib.configOL.mode, "versus");
+	assert.deepEqual(messages, [["server", "create", "host", "房主", "caocao"]]);
+	assert.match(ui.connecting.firstChild.textContent, /创建房间/);
+	timeouts.shift()();
+	assert.equal(ui.connecting, null);
+	assert.match(alerts.shift(), /未响应/);
+	menu.classList.clear();
+	click();
+	ui.create.connecting(true);
+	ui.create.connecting();
+	timeouts.shift()();
+	assert.ok(ui.connecting);
+	assert.deepEqual(alerts, []);
 });
 
 test("online decadeUI loads action controls before arenaReady and keeps card actions readable without CDN", async () => {

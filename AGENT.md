@@ -27,7 +27,7 @@
 - **核心原则**：
   - Git 仓库保持轻量，**不提交** `node_modules/`、`public/noname/`、`dist/`、`android/build/`、`*.apk`、`*.keystore`、`.firebaserc`、`.env*`。
   - 每次新环境拉取后运行 `npm install && npm run setup:web` 即可还原运行环境（全量包用 `npm run setup:web:full`）。
-  - 修改服务端逻辑后必须保持 `npm run check && npm test` 全部通过（当前 **17/17** 用例）。
+  - 修改服务端逻辑后必须保持 `npm run check && npm test` 全部通过（当前 **18/18** 用例）。
   - **更新记录**按上方第 5 条执行。涉及安卓打包时同时核对第 5.3 节。
 
 ---
@@ -102,7 +102,7 @@ noname-server/
 ├── .github/workflows/
 │   ├── build-android.yml      # GitHub Actions 构建并发布 Android APK（full/core）到 Releases
 │   └── build-desktop.yml      # GitHub Actions 构建并发布 Windows x64 便携版到指定版本 Release
-├── test/                      # server、profile 与 room-seats 共 17 个用例
+├── test/                      # server、profile 与 room-seats 共 18 个用例
 ├── package.json
 ├── CHANGELOG.md               # 版本更新记录（每次发版必须同步更新）
 ├── LOCAL_DEVELOPMENT.md       # 本地开发交接与调试步骤
@@ -154,6 +154,7 @@ noname-server/
    - `src/http-handler.js` 支持 Brotli、gzip 和 ETag 协商。常规 JS/CSS 默认缓存 24 小时，字体及 .pnpm 内的脚本样式可缓存 7 天，单独拦截的资源另有策略。
 
 ### 5.2 联机规则提醒
+- 联机「启」与房间「设」由 `src/client-patches.js` 的 `patchStartMenu` 生成原生按钮，直接走浏览器 click。上游 div.listen 在确认触屏后会丢弃 click。保留原建房协议与菜单关闭逻辑，收到 createroom 或 enterroomfailed 时由引擎清掉等待层。
 - 服务端同时接受 `/ws`、`/ws/` 与 `/` 的 WebSocket 升级连接，默认 `25s` 心跳保活。
 - 默认开局至少需要 **2 名真人玩家**（房主 + 1 客机），空位可由 AI 补位。
 - 等候区点座位按钮固定座次。2v2 的 1、4 号同队，2、3 号同队，1 号先手。3v3 按奇偶位分队。其他模式只固定相对座次，身份和先手沿用各自规则。没人选座或房主恢复随机时走原版流程。
@@ -164,7 +165,7 @@ noname-server/
 - 本地打包建议使用独立副本，完整准备与签名注意事项见 [本地开发交接](LOCAL_DEVELOPMENT.md)。联机选座及十周年 UI 修复由 prepare-android.mjs 在暂存目录写入共享模块、样式和引擎补丁，已随 shousha.10 两个 APK 发布。
 - shousha.10 统一 Windows 和安卓两种资源包的标签。推送标签触发全量 APK，精简 APK 和 Windows 工作流从同一标签手动触发。
 - 安卓在打包暂存目录运行 prepare-android.mjs，复用网页 CSS 和脚本补丁，保留 WebView 磁盘缓存。离线包工作流单独安装千幻聆音，本地模拟打包先在客户端目录执行 npm run setup:qhly。
-- **包名与版本**：`com.noname.shousha`，当前 `versionCode="11115"`、`versionName="1.11.7-shousha.10"`（`minSdk 24`，`targetSdk 35`，`sensorLandscape`）。
+- **包名与版本**：`com.noname.shousha`，当前 `versionCode="11116"`、`versionName="1.11.7-shousha.11"`（`minSdk 24`，`targetSdk 35`，`sensorLandscape`）。
 - **`aapt2` 会静默跳过以 `.` 开头的文件/目录**：`scripts/build-android.sh` 会自动重命名：
   - `node_modules/.pnpm` → `node_modules/_pnpm`
   - `.decadeui-manifest.json` → `decadeui-manifest.json`
@@ -189,7 +190,7 @@ npm run setup:web
 npm run setup:web:full
 npm run setup:qhly
 
-# 本地启动 / 语法检查 / 集成测试（17 个用例）
+# 本地启动 / 语法检查 / 集成测试（18 个用例）
 npm start
 npm run check
 npm test
@@ -207,6 +208,11 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref v1.11
 ---
 
 ## 7. 更新历史（按时间倒序）
+
+### 联机建房「启」修复（2027-01-01，准备 shousha.11）
+- 基线 514f7c3。旧版用触摸选对决 2v2 后改用鼠标两次点中「启」，建房请求为零。纯鼠标、纯触屏未复现同样的失败。改为浏览器原生按钮，支持触摸、鼠标和键盘，关闭菜单后忽略重复点击。未连接或 10 秒无应答时提示，不自动重发。
+- check 和 18 项测试通过。Chromium 同一操作改后仅发一次 create。带千幻聆音的桌面资源副本测 2v2，触屏模拟测 3v3，双客户端均完成建房、加入、固定座次和进入选将。模拟断线和超时，再试、键盘与房间「设」正常。安卓暂存的 startMenu.js 与网页响应一致。Windows 和安卓真机待测。
+- 桌面及安卓版本改为 shousha.11，安卓 versionCode 11116。沿用固定签名，旧签名用户须先导出存档。安装包尚未发布，Cloud Run 由用户部署。
 
 ### 安卓固定签名（2026-12-31，未发布新安装包）
 - 按用户要求取消自动生成临时密钥。两种 APK 共用长期签名，密钥已保存在仓库外并配置到 GitHub Actions Secrets。签名步骤校验证书指纹，只允许验签成功的 APK 进入 dist。手动运行可选 `verify_only=true`，跳过发布。
@@ -323,6 +329,7 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref v1.11
 - **上述修订的网页问题已部署至 Cloud Run `noname-server-00019-82x`（`/api/status` 正常、`/favicon.ico` 返回 `204`），待公网浏览器复测**。顶栏为角标留位，新手向导可继续或跳过，开始按钮与设置分栏，联机大厅地址可换行。默认 8 人身份选将可直接点座位，超出可用高度时仍保留滚动。
 
 ### 其他待办
+- 用户自行部署新版网页后，复测公网对决 2v2、3v3 建房和加入。在 Windows、安卓真机复核「启」与「设」。
 - 下次发布安卓新版本时提醒从临时签名迁移的用户备份存档。保留长期密钥，在后续两个固定签名版本之间验证真机覆盖安装和存档保留。
 - lbtn 的 initArenaReady 修复已随 shousha.10 发布。待 Windows 便携版和安卓真机混合联机复测选座、重铸、无懈与断线重连。各模式、武将和扩展组合尚未穷尽验证。
 - 接手本地开发后优先用上述指南在目标电脑验证。Windows PowerShell 示例待本机实测，原生客户端的真机回归仍保留。

@@ -202,17 +202,18 @@ npm run build:android
 gh workflow run build-android.yml --repo foralicce-max/noname-server --ref main -f mode=full -f verify_only=true
 gh workflow run build-android.yml --repo foralicce-max/noname-server --ref main -f mode=core -f verify_only=true
 # 以下 Windows 命令仅供追溯，运行会覆盖同名 Release 附件
-gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref v1.11.7-shousha.10 -f mode=core -f tag=v1.11.7-shousha.10
+gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref v1.11.7-shousha.11 -f mode=core -f tag=v1.11.7-shousha.11
 ```
 
 ---
 
 ## 7. 更新历史（按时间倒序）
 
-### 联机建房「启」修复（2027-01-01，准备 shousha.11）
+### [v1.11.7-shousha.11](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.11) 联机建房「启」修复（2027-01-01）
 - 基线 514f7c3。旧版用触摸选对决 2v2 后改用鼠标两次点中「启」，建房请求为零。纯鼠标、纯触屏未复现同样的失败。改为浏览器原生按钮，支持触摸、鼠标和键盘，关闭菜单后忽略重复点击。未连接或 10 秒无应答时提示，不自动重发。
 - check 和 18 项测试通过。Chromium 同一操作改后仅发一次 create。带千幻聆音的桌面资源副本测 2v2，触屏模拟测 3v3，双客户端均完成建房、加入、固定座次和进入选将。模拟断线和超时，再试、键盘与房间「设」正常。安卓暂存的 startMenu.js 与网页响应一致。Windows 和安卓真机待测。
-- 桌面及安卓版本改为 shousha.11，安卓 versionCode 11116。沿用固定签名，旧签名用户须先导出存档。安装包尚未发布，Cloud Run 由用户部署。
+- 修复提交 `a970581`，发布默认标签和更新说明提交 `2ae5d66`，均已推送 main。GitHub Latest 三包均从 `2ae5d66` 构建，回下载核对了 SHA-256、版本、资源模式和补丁。两个 APK 的证书 SHA-256 与第 5.3 节一致。安卓 versionCode 11116，旧签名用户须先导出存档。
+- 用 Windows 附件的应用目录在 Linux Electron 33.2.1 和本地大厅复测 3v3，点「启」只发一次 create 并进入六座等候区。测试环境外部 CDN 证书不受信任，未验证联网贴图。公网网页仍是旧版按钮，Cloud Run 由用户部署。
 
 ### 安卓固定签名（2026-12-31，未发布新安装包）
 - 按用户要求取消自动生成临时密钥。两种 APK 共用长期签名，密钥已保存在仓库外并配置到 GitHub Actions Secrets。签名步骤校验证书指纹，只允许验签成功的 APK 进入 dist。手动运行可选 `verify_only=true`，跳过发布。
@@ -256,6 +257,7 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref v1.11
 - 本地 Chromium 验证了桌面点击、触屏模拟、8 人身份选将和长大厅地址。角标与法正图片用 CDN 实际文件在本地回放。已部署 Cloud Run `noname-server-00019-82x`（`npm run check && npm test` **9/9 通过**，`/api/status` 返回 `clientReady: true`，`/favicon.ico` 返回 `204`）。
 
 ### GitHub Releases（完整记录见 [CHANGELOG.md](CHANGELOG.md)）
+- **[v1.11.7-shousha.11](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.11)**（三包正式版，2027-01-01，提交 `2ae5d66`）。安卓全量 `53153132495`、精简 `53153133147`、Windows x64 `53153137139` 全部成功。首次正式发布长期签名 APK。
 - **[v1.11.7-shousha.10](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.10)**（三包正式版，2026-12-31，提交 `14fe672`）。Windows x64 便携版、安卓全量和精简版共用此标签，安卓 versionCode 11115。
 - **[v1.11.7-shousha.9](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.9)**（Windows，2026-12-29，提交 `4249bd2`）。首次任务 `52513150129` 卡在资源下载，重试进入打包后取消重复任务。任务 `52514065567` 成功发布，已回下载核对 SHA-256、菜单模块、入口版本、样式和编辑器。10 项自动化测试通过。Cloud Run 仍为 `noname-server-00019-82x`。
 - **[`v1.11.7-shousha.8`](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.8)**（三包，2026-12-29，提交 `2b41481`）
@@ -330,7 +332,7 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref v1.11
 
 ### 其他待办
 - 用户自行部署新版网页后，复测公网对决 2v2、3v3 建房和加入。在 Windows、安卓真机复核「启」与「设」。
-- 下次发布安卓新版本时提醒从临时签名迁移的用户备份存档。保留长期密钥，在后续两个固定签名版本之间验证真机覆盖安装和存档保留。
+- shousha.11 已附临时签名迁移提醒。保留长期密钥，待下个固定签名版本验证从 shousha.11 真机覆盖安装和存档保留。
 - lbtn 的 initArenaReady 修复已随 shousha.10 发布。待 Windows 便携版和安卓真机混合联机复测选座、重铸、无懈与断线重连。各模式、武将和扩展组合尚未穷尽验证。
 - 接手本地开发后优先用上述指南在目标电脑验证。Windows PowerShell 示例待本机实测，原生客户端的真机回归仍保留。
 - Windows shousha.9 待真机复核。测试环境 Electron 无法直接验证 CDN 证书，头像缩略图使用从 CDN 下载的赵云原画本地回放，搜索、选择和保存无需图片加载成功。

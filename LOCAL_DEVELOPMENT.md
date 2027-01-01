@@ -7,8 +7,8 @@
 | 目标 | 已知基线 | 开发时注意 |
 | --- | --- | --- |
 | 网页和联机服务 | Cloud Run 修订 `noname-server-00020-qn7`，提交 [14fe672](https://github.com/foralicce-max/noname-server/commit/14fe672) | 公网部署由仓库主人自行完成。推送 GitHub 不会同步更新该服务 |
-| Windows x64 | [v1.11.7-shousha.10](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.10)，`14fe672` | 精简资源便携版，含联机选座、十周年 UI 修复和「开始 → 联机」编辑器 |
-| 安卓全量、精简 | [v1.11.7-shousha.10](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.10)，`14fe672`，versionCode 11115 | 含联机选座和十周年 UI 修复。两个 APK 同一包名，升级前先导出存档。桌面专用编辑器未移植到安卓 |
+| Windows x64 | [v1.11.7-shousha.11](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.11)，`2ae5d66` | 精简资源便携版，含联机建房修复、选座和「开始 → 联机」编辑器 |
+| 安卓全量、精简 | [v1.11.7-shousha.11](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.11)，`2ae5d66`，versionCode 11116 | 含联机建房修复和选座。两个 APK 使用同一长期签名，旧签名用户须先导出存档。桌面专用编辑器未移植到安卓 |
 
 ## 1. 第一次在电脑上启动
 

@@ -42,7 +42,7 @@
   - 联机状态与指引面板：`https://noname-server-xwbycsdhia-uw.a.run.app/panel`
   - 推荐联机地址：`wss://noname-server-xwbycsdhia-uw.a.run.app/ws`
   - 兼容根路径联机地址：`wss://noname-server-xwbycsdhia-uw.a.run.app`
-- **Cloud Run 当前最新修订**：`noname-server-00020-qn7`（基于 `14fe672`；已部署联机选座、2v2/3v3 组队、十周年 UI 联机铁索重铸与无懈可击响应修复；`npm run check && npm test` **17/17 通过**；线上 `/api/status` 返回 `clientReady: true`，`/favicon.ico` `204`，`/noname/room-seats.js` `200`）
+- **Cloud Run 当前最新修订**：`noname-server-00021-8tn`（基于 `f632fef`，含 `v1.11.7-shousha.11` 联机建房「启」原生按钮触屏/鼠标/键盘修复及超时提示；`npm run check && npm test` **18/18 通过**；线上 `/api/status` 返回 `clientReady: true`，`/favicon.ico` `204`，`/noname/room-seats.js` `200`，`startMenu.js` 已生效新补丁）
   - 历史压缩实测（含旧版千幻资源）：`service-worker.js` `4.30 MB → 1.07 MB`（-75.1%），`character/offline.js` `431 KB → 355 KB`（`br`），`千幻聆音/extension/content.js` `726.8 KB → 94.1 KB`（-87%），`/` 二次协商 `304` `0 B`。
 - **注意**：`/healthz` 在 Cloud Run 线上可能被平台保留路径拦截返回 `404`，线上存活检查请用 `/api/status`。
 - **Starter Tier 部署约束（务必遵守）**：
@@ -213,7 +213,8 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref v1.11
 - 基线 514f7c3。旧版用触摸选对决 2v2 后改用鼠标两次点中「启」，建房请求为零。纯鼠标、纯触屏未复现同样的失败。改为浏览器原生按钮，支持触摸、鼠标和键盘，关闭菜单后忽略重复点击。未连接或 10 秒无应答时提示，不自动重发。
 - check 和 18 项测试通过。Chromium 同一操作改后仅发一次 create。带千幻聆音的桌面资源副本测 2v2，触屏模拟测 3v3，双客户端均完成建房、加入、固定座次和进入选将。模拟断线和超时，再试、键盘与房间「设」正常。安卓暂存的 startMenu.js 与网页响应一致。Windows 和安卓真机待测。
 - 修复提交 `a970581`，发布默认标签和更新说明提交 `2ae5d66`，均已推送 main。GitHub Latest 三包均从 `2ae5d66` 构建，回下载核对了 SHA-256、版本、资源模式和补丁。两个 APK 的证书 SHA-256 与第 5.3 节一致。安卓 versionCode 11116，旧签名用户须先导出存档。
-- 用 Windows 附件的应用目录在 Linux Electron 33.2.1 和本地大厅复测 3v3，点「启」只发一次 create 并进入六座等候区。测试环境外部 CDN 证书不受信任，未验证联网贴图。公网网页仍是旧版按钮，Cloud Run 由用户部署。
+- 用 Windows 附件的应用目录在 Linux Electron 33.2.1 和本地大厅复测 3v3，点「启」只发一次 create 并进入六座等候区。测试环境外部 CDN 证书不受信任，未验证联网贴图。
+- 网页端已基于 `f632fef` 部署至 Cloud Run `noname-server-00021-8tn`（2027-01-02 UTC，100% 流量）；`npm run check && npm test` **18/18 通过**，线上 `/api/status` 返回 `clientReady: true`、`/favicon.ico` `204`、`/noname/room-seats.js` `200`，`startMenu.js` 已生效新补丁。公网浏览器真机回归待按需复测。
 
 ### 安卓固定签名（2026-12-31，未发布新安装包）
 - 按用户要求取消自动生成临时密钥。两种 APK 共用长期签名，密钥已保存在仓库外并配置到 GitHub Actions Secrets。签名步骤校验证书指纹，只允许验签成功的 APK 进入 dist。手动运行可选 `verify_only=true`，跳过发布。
@@ -276,6 +277,10 @@ gh workflow run build-desktop.yml --repo foralicce-max/noname-server --ref v1.11
 - **`v1.11.7-shousha`**（`2026-12-27`）：首个独立离线版 APK。
 
 ### Git 提交历史
+- `f632fef` — `docs: record verified shousha.11 clients and pending web rollout`（部署 Cloud Run `noname-server-00021-8tn`）
+- `2ae5d66` — `release: set the client release tag and migration notes for shousha.11`
+- `a970581` — `fix: keep the online room start button responsive across touch and mouse`
+- `514f7c3` — `docs: record matching Android release fingerprints and migration steps`
 - `e3ae1c0` — `build(android): use one persistent release certificate for both APKs`（安卓固定签名，两种资源包均已验签）
 - `92aaf4c` — `docs: record shousha.10 stable release and asset verification`
 - `20297b7` — `docs: record Cloud Run deployment noname-server-00020-qn7 (14fe672)`

@@ -8,7 +8,8 @@
 ## [v1.11.7-shousha.11](https://github.com/foralicce-max/noname-server/releases/tag/v1.11.7-shousha.11) 联机建房修复（2027-01-01）
 
 - 修复触屏选择模式后改用鼠标点红色「启」无反应的问题。联机菜单改用原生按钮，支持轻触、鼠标和键盘。未连接或建房超过 10 秒没有响应时会提示。
-- 本地检查和 18 项测试通过。两个浏览器客户端分别验证对决 2v2 和 3v3，均能从建房进入选将。用 Windows 发布包中的应用文件在 Linux Electron 复测了 3v3 建房。Windows 和安卓真机及公网回归待完成，Cloud Run 由仓库主人部署。
+- 本地检查和 18 项测试通过。两个浏览器客户端分别验证对决 2v2 和 3v3，均能从建房进入选将。用 Windows 发布包中的应用文件在 Linux Electron 复测了 3v3 建房。Windows 和安卓真机回归待完成。
+- 网页端已于 2027-01-02 UTC 从 `f632fef` 部署至 Cloud Run `noname-server-00021-8tn`（100% 流量）。复核 `/api/status` 返回 `clientReady: true`，`/favicon.ico` 返回 `204`，`/noname/room-seats.js` 返回 `200`，`startMenu.js` 已生效新补丁。
 - Windows 便携版、安卓精简版和全量版均从 `2ae5d66` 构建并发布为 GitHub Latest，已逐一核对 SHA-256、版本、资源模式和修复代码。两个 APK 的证书指纹均与长期证书一致。
 - 安卓 versionCode 11116，首次使用长期签名。**从 shousha.10 及更早版本迁移前请先导出并确认存档可用，再卸载旧包。**
 
